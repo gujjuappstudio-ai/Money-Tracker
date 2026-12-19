@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v15 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v17 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -504,7 +504,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v15</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v17</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -679,6 +679,15 @@
           </div>
           <div class="chip-wrap" id="serviceChipList"></div>
         </div>
+      </div>
+
+      <div class="card" id="weeklyRemindersCard" style="margin-bottom:14px">
+        <div class="card-title" style="flex-wrap:wrap;gap:6px">
+          <span>🔔 Weekly Payment Reminders (Har 7 Din)</span>
+          <span class="card-sub" id="weeklyReminderSub">0 due</span>
+        </div>
+        <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px">Jinka payment baki hai aur 7 din se reminder nahi bheja gaya, woh <strong>Due Now</strong> mein upar dikhenge — 1 tap mein WhatsApp reminder bhejein.</div>
+        <div class="table-wrap" id="weeklyRemindersWrap"></div>
       </div>
 
       <div class="grid-2">
@@ -2267,6 +2276,67 @@
         document.getElementById('customerDatalist').innerHTML = allNames.map(n => `<option value="${escHtml(n)}"></option>`).join('');
         document.getElementById('vendorDatalist').innerHTML = allVendors.map(v => `<option value="${escHtml(v)}"></option>`).join('');
 
+        // Weekly Payment Reminders (All-Time pending grouped by customer, 7-day cadence)
+        const todayMs = new Date(getNowLocalDate() + 'T00:00:00').getTime();
+        const dueMap = {};
+        state.consultancyEntries.forEach(c => {
+          const rec = Number(c.received || 0);
+          const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
+          const baki = Math.max(0, rec - paid);
+          if (baki <= 0) return;
+          const name = c.customer || 'Customer';
+          if (!dueMap[name]) dueMap[name] = { name, totalBaki: 0, count: 0, lastRem: '', oldestDate: c.date };
+          dueMap[name].totalBaki += baki;
+          dueMap[name].count += 1;
+          if (c.lastReminderDate && (!dueMap[name].lastRem || c.lastReminderDate > dueMap[name].lastRem)) {
+            dueMap[name].lastRem = c.lastReminderDate;
+          }
+          if (c.date && c.date < dueMap[name].oldestDate) dueMap[name].oldestDate = c.date;
+        });
+        const remList = Object.values(dueMap).map(r => {
+          const baseDate = r.lastRem || r.oldestDate || getNowLocalDate();
+          const diffDays = Math.floor((todayMs - new Date(baseDate + 'T00:00:00').getTime()) / 86400000);
+          const isDue = !r.lastRem || diffDays >= 7;
+          const nextIn = r.lastRem ? Math.max(0, 7 - diffDays) : 0;
+          return { ...r, diffDays, isDue, nextIn };
+        }).sort((a, b) => (b.isDue - a.isDue) || (b.totalBaki - a.totalBaki));
+
+        const dueNowCount = remList.filter(r => r.isDue).length;
+        const wrSub = document.getElementById('weeklyReminderSub');
+        if (wrSub) {
+          wrSub.textContent = remList.length === 0 ? 'All Clear ✅' : `${dueNowCount} due now • ${remList.length} pending`;
+          wrSub.style.color = dueNowCount > 0 ? 'var(--rose)' : 'var(--emerald)';
+        }
+        const wrWrap = document.getElementById('weeklyRemindersWrap');
+        if (wrWrap) {
+          wrWrap.innerHTML = remList.length === 0
+            ? `<div class="empty-state">Abhi kisi bhi customer ka payment baki nahi hai. ✅</div>`
+            : `
+              <table>
+                <thead><tr><th>Customer</th><th class="text-right">Pending Works</th><th class="text-right">Total Baki</th><th>Status (7-Day)</th><th class="text-right">Remind</th></tr></thead>
+                <tbody>
+                  ${remList.map(r => {
+                    const ph = (state.customerPhones && state.customerPhones[r.name]) || '';
+                    const badge = r.isDue
+                      ? `<span class="kpi-badge badge-rose">${r.lastRem ? `Due (${r.diffDays}d ago)` : 'Due Now'}</span>`
+                      : `<span class="kpi-badge badge-emerald">Sent • Next in ${r.nextIn}d</span>`;
+                    return `
+                      <tr>
+                        <td><strong>${escHtml(r.name)}</strong>${ph ? `<div style="font-size:10.5px;color:var(--text-muted)">📱 ${escHtml(ph)}</div>` : ''}</td>
+                        <td class="text-right num">${r.count}</td>
+                        <td class="text-right num" style="font-weight:700;color:var(--rose)">${fmtINR(r.totalBaki)}</td>
+                        <td>${badge}</td>
+                        <td class="text-right" style="white-space:nowrap">
+                          <button type="button" class="btn ${r.isDue ? 'btn-emerald' : 'btn-secondary'} btn-sm" onclick="window.__sendWeeklyReminder('${escHtml(r.name).replace(/'/g, '')}')">💬 Remind</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            `;
+        }
+
         // Table
         document.getElementById('consultTableWrap').innerHTML = filtered.length === 0
           ? `<div class="empty-state">Abhi koi work entry nahi hai. "+ Add Work" par click karke Ration Card, Aadhaar ya Ayushman Card entry daalein.</div>`
@@ -2949,30 +3019,134 @@
         showToast(state.consultancyName ? `Saved: ${state.consultancyName}` : 'Consultancy name cleared', 'success');
       });
 
+      window.__sendWeeklyReminder = function (customerName) {
+        const rows = state.consultancyEntries.filter(c => {
+          if ((c.customer || 'Customer') !== customerName) return false;
+          const rec = Number(c.received || 0);
+          const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
+          return rec > paid;
+        });
+        if (rows.length === 0) {
+          showToast('Is customer ka koi pending payment nahi hai!', 'success');
+          return;
+        }
+        const today = getNowLocalDate();
+        let totalBaki = 0;
+        const serviceLines = rows.map(c => {
+          const rec = Number(c.received || 0);
+          const paid = Number(c.paidAmount !== undefined ? c.paidAmount : 0);
+          const baki = Math.max(0, rec - paid);
+          totalBaki += baki;
+          c.lastReminderDate = today;
+          return `- ${c.service} (${c.date}): ₹${baki.toLocaleString('en-IN')} pending${paid > 0 ? ` (Paid: ₹${paid.toLocaleString('en-IN')})` : ''}`;
+        });
+        saveState();
+        renderConsultancy();
+
+        const biz = state.consultancyName || 'Parmar Consultancy';
+        const msg = [
+          `Namaste ${customerName} ji! 🙏`,
+          '',
+          `This is a gentle weekly payment reminder from *${biz}*.`,
+          '',
+          `The pending payment towards your completed and ongoing documentation services is currently due.`,
+          '',
+          `*Pending Details:*`,
+          ...serviceLines,
+          `- *Total Pending Balance: ₹${totalBaki.toLocaleString('en-IN')}*`,
+          '',
+          `*Next Steps:*`,
+          `- Kindly clear the remaining balance at your earliest convenience so we can proceed smoothly without any delay.`,
+          `- Once paid, please share the payment screenshot here on WhatsApp.`,
+          '',
+          `Thank you for your cooperation! Feel free to reply here if you need payment details or have any questions. 💼`,
+          '',
+          `---`,
+          `🤖 _AI-Generated Automated Update | ${biz}_`
+        ].join('\n');
+
+        const phone = (state.customerPhones && state.customerPhones[customerName]) || '';
+        openWhatsAppUrl(phone, msg);
+        showToast(`${customerName} ko weekly reminder ready hai (next due in 7 days)!`, 'success');
+      };
+
       window.__sendCustWa = function (id, overridePaidNow, overrideMode) {
         const c = state.consultancyEntries.find(x => x.id === id);
         if (!c) return;
-        const biz = state.consultancyName || 'Consultancy Services';
+        const biz = state.consultancyName || 'Parmar Consultancy';
         const rec = Number(c.received || 0);
         const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
         const baki = Math.max(0, rec - paid);
         const mode = overrideMode || c.mode || 'UPI';
-        const lines = [
-          `*${biz}*`,
-          `Namaste ${c.customer} ji,`,
-          `Work: ${c.service} (${c.date})`,
-          `Total Amount: ₹${rec.toLocaleString('en-IN')}`
-        ];
+        const custLine = c.customer ? `Namaste ${c.customer} ji! 🙏` : `Namaste! 🙏`;
+        const footer = `---\n🤖 _AI-Generated Automated Update | ${biz}_`;
+
+        let lines = [];
         if (overridePaidNow && overridePaidNow > 0) {
-          lines.push(`Abhi Payment Mila (${baki <= 0 ? 'Full' : 'Part'}): ₹${Number(overridePaidNow).toLocaleString('en-IN')}`);
-          lines.push(`Payment Mode: ${mode}`);
-        } else if (paid > 0) {
-          lines.push(`Paid Amount (${baki <= 0 ? 'Full' : 'Part'}): ₹${paid.toLocaleString('en-IN')}`);
-          lines.push(`Payment Mode: ${mode}`);
+          const payLabel = baki <= 0 ? 'Full Payment Received' : 'Part Payment Received';
+          lines = [
+            custLine,
+            '',
+            `This is a payment confirmation from *${biz}*.`,
+            '',
+            `*Payment Details:*`,
+            `- Service: ${c.service} (${c.date})`,
+            `- Total Amount: ₹${rec.toLocaleString('en-IN')}`,
+            `- ${payLabel}: ₹${Number(overridePaidNow).toLocaleString('en-IN')}`,
+            `- Payment Mode: ${mode}`,
+            `- Remaining Balance: ₹${baki.toLocaleString('en-IN')}`,
+            '',
+            baki <= 0
+              ? `Status: *Payment Completed* ✅ Thank you for clearing the full balance!`
+              : `*Next Steps:*\n- Kindly clear the remaining balance of ₹${baki.toLocaleString('en-IN')} at your earliest convenience.\n- Once paid, please share the payment screenshot here on WhatsApp.`,
+            '',
+            `Thank you for your cooperation! Feel free to reply here if you have any questions. 💼`,
+            '',
+            footer
+          ];
+        } else if (baki > 0) {
+          lines = [
+            custLine,
+            '',
+            `This is a gentle payment reminder from *${biz}*.`,
+            '',
+            `The pending payment towards your completed and ongoing documentation services is currently due.`,
+            '',
+            `*Service Details:*`,
+            `- Service: ${c.service} (${c.date})`,
+            `- Total Amount: ₹${rec.toLocaleString('en-IN')}`,
+            paid > 0 ? `- Paid So Far: ₹${paid.toLocaleString('en-IN')} (${mode})` : '',
+            `- Pending Balance: *₹${baki.toLocaleString('en-IN')}*`,
+            '',
+            `*Next Steps:*`,
+            `- Kindly clear the remaining balance at your earliest convenience so we can proceed smoothly without any delay.`,
+            `- Once paid, please share the payment screenshot here on WhatsApp.`,
+            '',
+            `Thank you for your cooperation! Feel free to reply here if you need payment details or have any questions. 💼`,
+            '',
+            footer
+          ].filter((l, i, arr) => l !== '' || (i > 0 && arr[i - 1] !== ''));
+        } else {
+          lines = [
+            custLine,
+            '',
+            `This is a payment receipt from *${biz}*.`,
+            '',
+            `*Payment Details:*`,
+            `- Service: ${c.service} (${c.date})`,
+            `- Total Amount: ₹${rec.toLocaleString('en-IN')}`,
+            `- Paid Amount (Full): ₹${paid.toLocaleString('en-IN')}`,
+            `- Payment Mode: ${mode}`,
+            `- Remaining Balance: ₹0`,
+            '',
+            `Status: *Payment Completed* ✅`,
+            '',
+            `Thank you for your cooperation! Feel free to reply here if you need any further assistance. 💼`,
+            '',
+            footer
+          ];
         }
-        lines.push(`Baki Amount: ₹${baki.toLocaleString('en-IN')}`);
-        lines.push(baki <= 0 ? `Status: Payment Clear ✅` : `Kripya baki payment jaldi bhej dein.`);
-        lines.push(`Dhanyawad!`);
+
         const phone = (state.customerPhones && state.customerPhones[c.customer]) || '';
         openWhatsAppUrl(phone, lines.join('\n'));
       };
@@ -2980,19 +3154,25 @@
       window.__sendVendorWa = function (vpId) {
         const vp = (state.vendorPayments || []).find(x => x.id === vpId);
         if (!vp) return;
-        const biz = state.consultancyName || 'Consultancy Services';
-        const baki = getVendorBaki(vp.vendor);
+        const biz = state.consultancyName || 'Parmar Consultancy';
+        const baki = Math.max(0, getVendorBaki(vp.vendor));
         const lines = [
-          `*${biz}*`,
-          `Namaste ${vp.vendor} ji,`,
-          `Aapko payment bhej diya gaya hai:`,
-          `Date: ${vp.date}`,
-          `Amount Paid: ₹${Number(vp.amount || 0).toLocaleString('en-IN')}`,
-          `Payment Mode: ${vp.mode || vp.sourceLabel || 'UPI'}`,
-          `Total Baki Now: ₹${Math.max(0, baki).toLocaleString('en-IN')}`,
-          vp.note ? `Note: ${vp.note}` : '',
-          `Dhanyawad!`
-        ].filter(Boolean);
+          `Namaste ${vp.vendor} ji! 🙏`,
+          '',
+          `This is a payment update from *${biz}*.`,
+          '',
+          `*Payment Details:*`,
+          `- Date: ${vp.date}`,
+          `- Amount Paid: ₹${Number(vp.amount || 0).toLocaleString('en-IN')}`,
+          `- Payment Mode: ${vp.mode || vp.sourceLabel || 'UPI'}`,
+          `- Total Remaining Balance: ₹${baki.toLocaleString('en-IN')}`,
+          vp.note ? `- Note: ${vp.note}` : '',
+          '',
+          `Thank you for your cooperation! Please confirm receipt or reply here if you have any questions. 💼`,
+          '',
+          `---`,
+          `🤖 _AI-Generated Automated Update | ${biz}_`
+        ].filter((l, i, arr) => l !== '' || (i > 0 && arr[i - 1] !== ''));
         const phone = (state.vendorPhones && state.vendorPhones[vp.vendor]) || '';
         openWhatsAppUrl(phone, lines.join('\n'));
       };
