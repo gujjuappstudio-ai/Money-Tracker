@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Mera Finance &amp; Consultancy Tracker v12 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v13 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -498,7 +498,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v12</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v13</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -981,12 +981,14 @@
         </div>
         <div class="form-field">
           <label class="form-label" for="cCustomer">Customer Name (Regular / New)</label>
-          <input type="text" id="cCustomer" class="input" list="customerDatalist" placeholder="e.g. Rameshbhai Patel" required />
+          <select id="cCustomerSelect" class="select" style="margin-bottom:6px"></select>
+          <input type="text" id="cCustomer" class="input" list="customerDatalist" placeholder="Ya naya customer naam likhein..." required />
           <datalist id="customerDatalist"></datalist>
         </div>
         <div class="form-field">
           <label class="form-label" for="cVendor">Work Kisko Diya (Vendor / Agent)</label>
-          <input type="text" id="cVendor" class="input" list="vendorDatalist" placeholder="e.g. Self / Direct, Operator A" />
+          <select id="cVendorSelect" class="select" style="margin-bottom:6px"></select>
+          <input type="text" id="cVendor" class="input" list="vendorDatalist" placeholder="Ya naya vendor naam likhein..." />
           <datalist id="vendorDatalist"></datalist>
         </div>
         <div class="form-field">
@@ -2627,6 +2629,7 @@
       function openAddConsultModal(defaultDate = null) {
         document.getElementById('consultModalTitle').textContent = 'Add Consultancy Work';
         document.getElementById('consultForm').reset();
+        populateConsultPartySelects('', 'Self / Direct');
         document.getElementById('cId').value = '';
         document.getElementById('cDate').value = defaultDate || selectedDate;
         populateConsultServiceDropdown(state.consultancyServices[0] || 'Ration Card');
@@ -2971,6 +2974,7 @@
         populateConsultServiceDropdown(c.service);
         document.getElementById('cCustomer').value = c.customer;
         document.getElementById('cVendor').value = c.vendor || 'Self / Direct';
+        populateConsultPartySelects(c.customer, c.vendor || 'Self / Direct');
         document.getElementById('cReceived').value = c.received;
         document.getElementById('cCost').value = c.cost;
         document.getElementById('cMode').value = c.mode || 'UPI';
@@ -3547,6 +3551,47 @@
         renderVendorRatesModal();
         renderConsultancy();
         showToast(`Fix rate saved: ${vName} (${fmtINR(price)})`, 'success');
+      });
+
+      function populateConsultPartySelects(selectedCust, selectedVendor) {
+        const custNames = Array.from(new Set([
+          ...(state.regularCustomers || []),
+          ...(state.consultancyEntries || []).map(c => c.customer).filter(Boolean)
+        ])).sort();
+        const cSel = document.getElementById('cCustomerSelect');
+        if (cSel) {
+          cSel.innerHTML = `<option value="">-- Regular Customer chunein (optional) --</option>` +
+            custNames.map(n => `<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('') +
+            `<option value="__NEW__">+ Naya Customer (neeche likhein)</option>`;
+          cSel.value = (selectedCust && custNames.includes(selectedCust)) ? selectedCust : '';
+        }
+        const vendNames = Array.from(new Set([
+          'Self / Direct',
+          ...(state.vendors || []),
+          ...(state.consultancyEntries || []).map(c => c.vendor || 'Self / Direct').filter(Boolean),
+          ...(state.vendorPayments || []).map(p => p.vendor).filter(Boolean)
+        ]));
+        const vSel = document.getElementById('cVendorSelect');
+        if (vSel) {
+          vSel.innerHTML = `<option value="">-- Vendor / Operator chunein --</option>` +
+            vendNames.map(v => `<option value="${escHtml(v)}">${escHtml(v)}</option>`).join('') +
+            `<option value="__NEW__">+ Naya Vendor (neeche likhein)</option>`;
+          vSel.value = (selectedVendor && vendNames.includes(selectedVendor)) ? selectedVendor : '';
+        }
+      }
+
+      document.getElementById('cCustomerSelect').addEventListener('change', (e) => {
+        const val = e.target.value;
+        const inp = document.getElementById('cCustomer');
+        if (val === '__NEW__') { inp.value = ''; inp.focus(); }
+        else if (val) { inp.value = val; }
+      });
+
+      document.getElementById('cVendorSelect').addEventListener('change', (e) => {
+        const val = e.target.value;
+        const inp = document.getElementById('cVendor');
+        if (val === '__NEW__') { inp.value = ''; inp.focus(); }
+        else if (val) { inp.value = val; applyAutoVendorRate(true); }
       });
 
       document.getElementById('cVendor').addEventListener('change', () => applyAutoVendorRate(true));
