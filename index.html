@@ -3,7 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Mera Finance &amp; Consultancy Tracker v13 — Local Offline App</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>Mera Finance &amp; Consultancy Tracker v15 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -498,13 +504,14 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v13</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v15</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
       </div>
       <div class="topbar-actions">
         <button class="btn btn-cyan btn-sm desktop-add-btn" id="openAddConsultTopBtn">+ Consultancy Work</button>
+        <button class="btn btn-emerald btn-sm" id="pwaInstallBtn" style="display:none">📲 Install App</button>
         <button class="btn btn-secondary btn-sm" id="quickExportBtn">↓ Backup JSON</button>
         <button class="btn btn-primary desktop-add-btn" id="openAddTxBtn">+ Add Entry</button>
       </div>
@@ -628,6 +635,13 @@
 
     <!-- 3. CONSULTANCY BUSINESS -->
     <section id="view-consultancy" class="view-section">
+      <div class="card" style="margin-bottom:12px;padding:10px 14px">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <span style="font-size:12.5px;font-weight:700;color:var(--primary-dark);white-space:nowrap">🏢 Consultancy Name:</span>
+          <input type="text" id="consultBizNameInput" class="input" placeholder="e.g. Parmar Consultancy" style="flex:1;min-width:160px;padding:7px 10px" />
+          <button type="button" class="btn btn-primary btn-sm" id="saveConsultBizNameBtn">Save</button>
+        </div>
+      </div>
       <div class="filter-bar">
         <div class="control-group">
           <input type="text" id="consultSearch" class="input" placeholder="Search customer, service..." style="min-width:190px" />
@@ -983,12 +997,14 @@
           <label class="form-label" for="cCustomer">Customer Name (Regular / New)</label>
           <select id="cCustomerSelect" class="select" style="margin-bottom:6px"></select>
           <input type="text" id="cCustomer" class="input" list="customerDatalist" placeholder="Ya naya customer naam likhein..." required />
+          <input type="tel" id="cCustomerPhone" class="input" placeholder="Customer Mobile (10-digit, WhatsApp)" style="margin-top:6px" maxlength="15" />
           <datalist id="customerDatalist"></datalist>
         </div>
         <div class="form-field">
           <label class="form-label" for="cVendor">Work Kisko Diya (Vendor / Agent)</label>
           <select id="cVendorSelect" class="select" style="margin-bottom:6px"></select>
           <input type="text" id="cVendor" class="input" list="vendorDatalist" placeholder="Ya naya vendor naam likhein..." />
+          <input type="tel" id="cVendorPhone" class="input" placeholder="Vendor Mobile (10-digit, WhatsApp)" style="margin-top:6px" maxlength="15" />
           <datalist id="vendorDatalist"></datalist>
         </div>
         <div class="form-field">
@@ -1017,9 +1033,14 @@
         <div class="form-field">
           <label class="form-label" for="cPayStatus">Customer Payment Status</label>
           <select id="cPayStatus" class="select">
-            <option value="Received">Payment Aaya (Received)</option>
+            <option value="Received">Payment Aaya (Full)</option>
+            <option value="Partial">Part Payment (Aadha Aaya)</option>
             <option value="Pending">Baki Hai (Pending)</option>
           </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="cPaidAmount">Customer ne Abhi Kitna Diya (₹)</label>
+          <input type="number" id="cPaidAmount" class="input" min="0" step="1" placeholder="Auto (Full ya 0)" />
         </div>
         <div class="form-field full">
           <label class="form-label" for="cNote">Notes (Optional)</label>
@@ -1325,6 +1346,53 @@
   </div>
 
 
+
+  <!-- Customer Receive Payment Modal -->
+  <div class="modal-backdrop" id="custPayModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">💰 Customer Payment Receive</div>
+        <button class="btn btn-secondary btn-sm" data-close="custPayModal">✕</button>
+      </div>
+      <form id="custPayForm" class="form-grid">
+        <input type="hidden" id="cpEntryId" />
+        <div class="form-field full">
+          <div id="cpSummaryBox" style="background:var(--primary-soft);border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px;font-size:12.5px"></div>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="cpDate">Payment Date</label>
+          <input type="date" id="cpDate" class="input" required />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="cpAmount">Abhi Kitna Aaya (₹)</label>
+          <input type="number" id="cpAmount" class="input" min="1" step="1" required />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="cpMode">Payment Mode</label>
+          <select id="cpMode" class="select">
+            <option value="UPI">UPI</option>
+            <option value="Cash">Cash</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="cpPhone">Customer Mobile (WhatsApp)</label>
+          <input type="tel" id="cpPhone" class="input" placeholder="10-digit mobile" maxlength="15" />
+        </div>
+        <div class="form-field full">
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer">
+            <input type="checkbox" id="cpSendWa" checked />
+            <span>Save ke baad WhatsApp message open karein</span>
+          </label>
+        </div>
+        <div class="modal-foot form-field full" style="flex-direction:row">
+          <button type="button" class="btn btn-secondary" data-close="custPayModal">Cancel</button>
+          <button type="submit" class="btn btn-emerald">Save Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Pay Vendor Modal -->
   <div class="modal-backdrop" id="payVendorModal">
     <div class="modal">
@@ -1337,6 +1405,7 @@
           <label class="form-label" for="pvVendor">Vendor / Operator</label>
           <select id="pvVendor" class="select" required></select>
           <div id="pvBalanceHint" style="font-size:11.5px;color:var(--amber);font-weight:600;margin-top:3px"></div>
+          <input type="tel" id="pvPhone" class="input" placeholder="Vendor Mobile (10-digit, WhatsApp)" style="margin-top:6px" maxlength="15" />
         </div>
         <div class="form-field">
           <label class="form-label" for="pvDate">Payment Date</label>
@@ -1346,7 +1415,15 @@
           <label class="form-label" for="pvAmount">Amount (₹)</label>
           <input type="number" id="pvAmount" class="input" min="1" step="1" placeholder="e.g. 500" required />
         </div>
-        <div class="form-field full">
+        <div class="form-field">
+          <label class="form-label" for="pvMode">Payment Mode</label>
+          <select id="pvMode" class="select">
+            <option value="UPI">UPI</option>
+            <option value="Cash">Cash</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+          </select>
+        </div>
+        <div class="form-field">
           <label class="form-label" for="pvSource">Kis Account / Cash se Diya?</label>
           <select id="pvSource" class="select"></select>
         </div>
@@ -1356,7 +1433,7 @@
         </div>
         <div class="modal-foot form-field full" style="flex-direction:row">
           <button type="button" class="btn btn-secondary" data-close="payVendorModal">Cancel</button>
-          <button type="submit" class="btn btn-emerald">Save Payment</button>
+          <button type="submit" class="btn btn-emerald" id="pvSaveBtn">Save Payment</button>
         </div>
       </form>
     </div>
@@ -1474,6 +1551,9 @@
         cashTransfers: [],
         sipPayments: [],
         vendorPayments: [],
+        consultancyName: '',
+        customerPhones: {},
+        vendorPhones: {},
         accounts: [],
         investments: [],
         loans: [],
@@ -1524,10 +1604,22 @@
         s.cashTransfers = Array.isArray(s.cashTransfers) ? s.cashTransfers : [];
         s.sipPayments = Array.isArray(s.sipPayments) ? s.sipPayments : [];
         s.vendorPayments = Array.isArray(s.vendorPayments) ? s.vendorPayments : [];
-        s.consultancyEntries = Array.isArray(s.consultancyEntries) ? s.consultancyEntries.map(c => ({
-          ...c,
-          status: (c.status === 'Customer Pending' || c.status === 'Pending') ? 'Pending' : 'Received'
-        })) : [];
+        s.consultancyName = String(s.consultancyName || '').trim();
+        s.customerPhones = (s.customerPhones && typeof s.customerPhones === 'object') ? s.customerPhones : {};
+        s.vendorPhones = (s.vendorPhones && typeof s.vendorPhones === 'object') ? s.vendorPhones : {};
+        s.consultancyEntries = Array.isArray(s.consultancyEntries) ? s.consultancyEntries.map(c => {
+          const rec = Number(c.received || 0);
+          let status = c.status;
+          if (status === 'Customer Pending' || status === 'Pending') status = 'Pending';
+          else if (status !== 'Partial') status = 'Received';
+          let paidAmount = c.paidAmount !== undefined ? Number(c.paidAmount) : (status === 'Received' ? rec : 0);
+          if (paidAmount < 0) paidAmount = 0;
+          if (paidAmount > rec && rec > 0) paidAmount = rec;
+          if (rec > 0 && paidAmount >= rec) status = 'Received';
+          else if (paidAmount > 0 && paidAmount < rec) status = 'Partial';
+          else status = 'Pending';
+          return { ...c, status, paidAmount };
+        }) : [];
         s.accounts = Array.isArray(s.accounts) ? s.accounts.map(a => ({
           id: a.id || uid('acc'),
           name: a.name || 'Account',
@@ -2015,9 +2107,11 @@
         const totalRec = filtered.reduce((a, c) => a + Number(c.received || 0), 0);
         const totalCost = filtered.reduce((a, c) => a + Number(c.cost || 0), 0);
         const netPL = totalRec - totalCost;
-        const custPendingRows = filtered.filter(c => c.status === 'Pending');
+        const bizInp = document.getElementById('consultBizNameInput');
+        if (bizInp && document.activeElement !== bizInp) bizInp.value = state.consultancyName || '';
+        const custPendingRows = filtered.filter(c => Number(c.received || 0) > Number(c.paidAmount || 0));
         const pendingCount = custPendingRows.length;
-        const pendingAmt = custPendingRows.reduce((a, c) => a + Number(c.received || 0), 0);
+        const pendingAmt = custPendingRows.reduce((a, c) => a + Math.max(0, Number(c.received || 0) - Number(c.paidAmount || 0)), 0);
 
         document.getElementById('consultKpis').innerHTML = `
           <div class="kpi-card">
@@ -2079,7 +2173,7 @@
           const rows = filtered.filter(c => c.customer === name);
           const rec = rows.reduce((a, c) => a + Number(c.received || 0), 0);
           const cost = rows.reduce((a, c) => a + Number(c.cost || 0), 0);
-          const pendingFromCust = rows.filter(c => c.status === 'Pending').reduce((a, c) => a + Number(c.received || 0), 0);
+          const pendingFromCust = rows.reduce((a, c) => a + Math.max(0, Number(c.received || 0) - Number(c.paidAmount || 0)), 0);
           return { name, count: rows.length, rec, profit: rec - cost, pendingFromCust };
         }).filter(x => x.count > 0 || state.regularCustomers.includes(x.name))
           .sort((a, b) => b.rec - a.rec);
@@ -2092,7 +2186,7 @@
               <tbody>
                 ${custLedger.map(c => `
                   <tr>
-                    <td><strong>${escHtml(c.name)}</strong></td>
+                    <td><strong>${escHtml(c.name)}</strong>${state.customerPhones && state.customerPhones[c.name] ? `<div style="font-size:10.5px;color:var(--text-muted)">📱 ${escHtml(state.customerPhones[c.name])}</div>` : ''}</td>
                     <td class="text-right num">${c.count}</td>
                     <td class="text-right num">${fmtINR(c.rec)}</td>
                     <td class="text-right num" style="color:${c.pendingFromCust > 0 ? 'var(--rose)' : 'var(--emerald)'}">${fmtINR(c.pendingFromCust)}</td>
@@ -2128,7 +2222,7 @@
               <tbody>
                 ${vendorLedger.map(v => `
                   <tr>
-                    <td><strong>${escHtml(v.name)}</strong>${Object.keys(state.vendorRates[v.name] || {}).length > 0 ? ` <span class="kpi-badge badge-cyan" style="font-size:10px">${Object.keys(state.vendorRates[v.name]).length} rate</span>` : ''}</td>
+                    <td><strong>${escHtml(v.name)}</strong>${state.vendorPhones && state.vendorPhones[v.name] ? `<div style="font-size:10.5px;color:var(--text-muted)">📱 ${escHtml(state.vendorPhones[v.name])}</div>` : ''}${Object.keys(state.vendorRates[v.name] || {}).length > 0 ? ` <span class="kpi-badge badge-cyan" style="font-size:10px">${Object.keys(state.vendorRates[v.name]).length} rate</span>` : ''}</td>
                     <td class="text-right num">${v.count}</td>
                     <td class="text-right num">${fmtINR(v.totalCost)}</td>
                     <td class="text-right num amt-in">${fmtINR(v.paidToVendor)}</td>
@@ -2158,7 +2252,10 @@
                       <td><strong>${escHtml(vp.vendor)}</strong>${vp.note ? `<div style="font-size:11px;color:var(--text-muted)">${escHtml(vp.note)}</div>` : ''}</td>
                       <td style="font-size:11.5px;color:var(--text-muted)">${escHtml(vp.sourceLabel || 'Record Only')}</td>
                       <td class="text-right num amt-in">${fmtINR(vp.amount)}</td>
-                      <td class="text-right"><button type="button" class="btn btn-danger-soft btn-sm" onclick="window.__deleteVendorPayment('${vp.id}')">×</button></td>
+                      <td class="text-right" style="white-space:nowrap">
+                        <button type="button" class="btn btn-secondary btn-sm" title="Send WhatsApp receipt" onclick="window.__sendVendorWa('${vp.id}')">💬</button>
+                        <button type="button" class="btn btn-danger-soft btn-sm" onclick="window.__deleteVendorPayment('${vp.id}')">×</button>
+                      </td>
                     </tr>
                   `).join('')}
                 </tbody>
@@ -2191,21 +2288,28 @@
               <tbody>
                 ${filtered.map(c => {
                   const p = Number(c.received || 0) - Number(c.cost || 0);
-                  const isPaid = c.status === 'Received';
-                  const stClass = isPaid ? 'badge-emerald' : 'badge-rose';
-                  const stText = isPaid ? 'Aa Gaya' : 'Baki';
+                  const recAmt = Number(c.received || 0);
+                  const paidAmt = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? recAmt : 0));
+                  const bakiAmt = Math.max(0, recAmt - paidAmt);
+                  const isPaid = bakiAmt <= 0;
+                  const isPart = paidAmt > 0 && bakiAmt > 0;
+                  const stClass = isPaid ? 'badge-emerald' : isPart ? 'badge-amber' : 'badge-rose';
+                  const stText = isPaid ? 'Aa Gaya' : isPart ? `Part (${fmtINR(paidAmt)} / Baki ${fmtINR(bakiAmt)})` : 'Baki';
+                  const cPh = (state.customerPhones && state.customerPhones[c.customer]) || '';
+                  const vPh = (state.vendorPhones && state.vendorPhones[c.vendor || 'Self / Direct']) || '';
                   return `
                     <tr>
                       <td class="num" style="white-space:nowrap">${escHtml(c.date)}</td>
                       <td><span class="kpi-badge badge-cyan">${escHtml(c.service)}</span></td>
-                      <td><strong>${escHtml(c.customer)}</strong><div style="font-size:11px;color:var(--text-muted)">${escHtml(c.note || c.mode)}${isPaid && c.paidDate ? ` • Paid: ${escHtml(c.paidDate)}` : ''}</div></td>
-                      <td>${escHtml(c.vendor || 'Self / Direct')}</td>
-                      <td class="text-right num">${fmtINR(c.received)}</td>
+                      <td><strong>${escHtml(c.customer)}</strong>${cPh ? `<div style="font-size:10.5px;color:var(--text-muted)">📱 ${escHtml(cPh)}</div>` : ''}<div style="font-size:11px;color:var(--text-muted)">${escHtml(c.note || c.mode)}${c.paidDate ? ` • Paid: ${escHtml(c.paidDate)}` : ''}</div></td>
+                      <td>${escHtml(c.vendor || 'Self / Direct')}${vPh ? `<div style="font-size:10.5px;color:var(--text-muted)">📱 ${escHtml(vPh)}</div>` : ''}</td>
+                      <td class="text-right num">${fmtINR(recAmt)}</td>
                       <td class="text-right num amt-out">${fmtINR(c.cost)}</td>
                       <td class="text-right num ${p >= 0 ? 'amt-in' : 'amt-out'}" style="white-space:nowrap">${p >= 0 ? '+' : ''}${fmtINR(p)}</td>
-                      <td><span class="kpi-badge ${stClass}">${stText}</span></td>
+                      <td><span class="kpi-badge ${stClass}" style="white-space:nowrap">${stText}</span></td>
                       <td class="text-right" style="white-space:nowrap">
-                        ${!isPaid ? `<button class="btn btn-emerald btn-sm" title="Customer payment aa gaya" onclick="window.__markCustPaid('${c.id}')">✓ Aaya</button>` : ''}
+                        ${!isPaid ? `<button class="btn btn-emerald btn-sm" title="Full ya part payment receive karein" onclick="window.__openCustPay('${c.id}')">₹ Pay</button>` : ''}
+                        <button class="btn btn-secondary btn-sm" title="WhatsApp receipt / reminder bhejein" onclick="window.__sendCustWa('${c.id}')">💬</button>
                         <button class="btn btn-secondary btn-sm" onclick="window.__editConsult('${c.id}')">Edit</button>
                         <button class="btn btn-danger-soft btn-sm" onclick="window.__deleteConsult('${c.id}')">Del</button>
                       </td>
@@ -2828,6 +2932,115 @@
       };
 
 
+
+      function openWhatsAppUrl(rawPhone, message) {
+        let digits = String(rawPhone || '').replace(/\D/g, '');
+        if (digits.length === 10) digits = '91' + digits;
+        const url = digits
+          ? `https://wa.me/${digits}?text=${encodeURIComponent(message)}`
+          : `https://wa.me/?text=${encodeURIComponent(message)}`;
+        window.open(url, '_blank', 'noopener');
+      }
+
+      document.getElementById('saveConsultBizNameBtn').addEventListener('click', () => {
+        state.consultancyName = document.getElementById('consultBizNameInput').value.trim();
+        saveState();
+        renderConsultancy();
+        showToast(state.consultancyName ? `Saved: ${state.consultancyName}` : 'Consultancy name cleared', 'success');
+      });
+
+      window.__sendCustWa = function (id, overridePaidNow, overrideMode) {
+        const c = state.consultancyEntries.find(x => x.id === id);
+        if (!c) return;
+        const biz = state.consultancyName || 'Consultancy Services';
+        const rec = Number(c.received || 0);
+        const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
+        const baki = Math.max(0, rec - paid);
+        const mode = overrideMode || c.mode || 'UPI';
+        const lines = [
+          `*${biz}*`,
+          `Namaste ${c.customer} ji,`,
+          `Work: ${c.service} (${c.date})`,
+          `Total Amount: ₹${rec.toLocaleString('en-IN')}`
+        ];
+        if (overridePaidNow && overridePaidNow > 0) {
+          lines.push(`Abhi Payment Mila (${baki <= 0 ? 'Full' : 'Part'}): ₹${Number(overridePaidNow).toLocaleString('en-IN')}`);
+          lines.push(`Payment Mode: ${mode}`);
+        } else if (paid > 0) {
+          lines.push(`Paid Amount (${baki <= 0 ? 'Full' : 'Part'}): ₹${paid.toLocaleString('en-IN')}`);
+          lines.push(`Payment Mode: ${mode}`);
+        }
+        lines.push(`Baki Amount: ₹${baki.toLocaleString('en-IN')}`);
+        lines.push(baki <= 0 ? `Status: Payment Clear ✅` : `Kripya baki payment jaldi bhej dein.`);
+        lines.push(`Dhanyawad!`);
+        const phone = (state.customerPhones && state.customerPhones[c.customer]) || '';
+        openWhatsAppUrl(phone, lines.join('\n'));
+      };
+
+      window.__sendVendorWa = function (vpId) {
+        const vp = (state.vendorPayments || []).find(x => x.id === vpId);
+        if (!vp) return;
+        const biz = state.consultancyName || 'Consultancy Services';
+        const baki = getVendorBaki(vp.vendor);
+        const lines = [
+          `*${biz}*`,
+          `Namaste ${vp.vendor} ji,`,
+          `Aapko payment bhej diya gaya hai:`,
+          `Date: ${vp.date}`,
+          `Amount Paid: ₹${Number(vp.amount || 0).toLocaleString('en-IN')}`,
+          `Payment Mode: ${vp.mode || vp.sourceLabel || 'UPI'}`,
+          `Total Baki Now: ₹${Math.max(0, baki).toLocaleString('en-IN')}`,
+          vp.note ? `Note: ${vp.note}` : '',
+          `Dhanyawad!`
+        ].filter(Boolean);
+        const phone = (state.vendorPhones && state.vendorPhones[vp.vendor]) || '';
+        openWhatsAppUrl(phone, lines.join('\n'));
+      };
+
+      window.__openCustPay = function (id) {
+        const c = state.consultancyEntries.find(x => x.id === id);
+        if (!c) return;
+        const rec = Number(c.received || 0);
+        const paid = Number(c.paidAmount !== undefined ? c.paidAmount : 0);
+        const baki = Math.max(0, rec - paid);
+        document.getElementById('cpEntryId').value = c.id;
+        document.getElementById('cpSummaryBox').innerHTML =
+          `<strong>${escHtml(c.customer)}</strong> • ${escHtml(c.service)}<br>` +
+          `Total: <strong>${fmtINR(rec)}</strong> • Paid: <strong>${fmtINR(paid)}</strong> • Baki: <strong style="color:var(--rose)">${fmtINR(baki)}</strong>`;
+        document.getElementById('cpDate').value = getNowLocalDate();
+        document.getElementById('cpAmount').value = baki > 0 ? Math.round(baki) : '';
+        document.getElementById('cpMode').value = c.mode || 'UPI';
+        document.getElementById('cpPhone').value = (state.customerPhones && state.customerPhones[c.customer]) || '';
+        document.getElementById('cpSendWa').checked = true;
+        openModal('custPayModal');
+      };
+
+      document.getElementById('custPayForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('cpEntryId').value;
+        const c = state.consultancyEntries.find(x => x.id === id);
+        if (!c) return;
+        const amt = Math.round(Number(document.getElementById('cpAmount').value || 0));
+        const mode = document.getElementById('cpMode').value || 'UPI';
+        const date = document.getElementById('cpDate').value || getNowLocalDate();
+        const phone = document.getElementById('cpPhone').value.trim();
+        if (amt <= 0) { showToast('Sahi amount daalein', 'error'); return; }
+        if (phone && c.customer) state.customerPhones[c.customer] = phone;
+        const rec = Number(c.received || 0);
+        const prevPaid = Number(c.paidAmount !== undefined ? c.paidAmount : 0);
+        c.paidAmount = Math.min(rec, prevPaid + amt);
+        c.mode = mode;
+        c.paidDate = date;
+        c.status = c.paidAmount >= rec ? 'Received' : 'Partial';
+        saveState();
+        closeModal('custPayModal');
+        renderConsultancy();
+        showToast(`${c.customer} se ${fmtINR(amt)} (${mode}) save ho gaya!`, 'success');
+        if (document.getElementById('cpSendWa').checked) {
+          window.__sendCustWa(c.id, amt, mode);
+        }
+      });
+
       window.__markCustPaid = function (id) {
         const c = state.consultancyEntries.find(x => x.id === id);
         if (!c) return;
@@ -2892,15 +3105,18 @@
         const baki = getVendorBaki(vSel.value);
         document.getElementById('pvAmount').value = baki > 0 ? Math.round(baki) : '';
         document.getElementById('pvNote').value = '';
+        document.getElementById('pvPhone').value = (state.vendorPhones && state.vendorPhones[vSel.value]) || '';
         populatePayVendorSources();
         updatePvBalanceHint();
         openModal('payVendorModal');
       };
 
       document.getElementById('pvVendor').addEventListener('change', () => {
+        const vn = document.getElementById('pvVendor').value;
         updatePvBalanceHint();
-        const baki = getVendorBaki(document.getElementById('pvVendor').value);
+        const baki = getVendorBaki(vn);
         document.getElementById('pvAmount').value = baki > 0 ? Math.round(baki) : '';
+        document.getElementById('pvPhone').value = (state.vendorPhones && state.vendorPhones[vn]) || '';
       });
 
       document.getElementById('openPayVendorBtn').addEventListener('click', () => window.__openPayVendor(''));
@@ -2931,19 +3147,25 @@
             sourceLabel = acc.name;
           }
         }
-        state.vendorPayments.push({
+        const pvMode = document.getElementById('pvMode').value || 'UPI';
+        const pvPhone = document.getElementById('pvPhone').value.trim();
+        if (vendor && pvPhone) state.vendorPhones[vendor] = pvPhone;
+        const newVp = {
           id: uid('vp'),
           vendor,
           date,
           amount,
+          mode: pvMode,
           source,
           sourceLabel,
           note
-        });
+        };
+        state.vendorPayments.push(newVp);
         saveState();
         closeModal('payVendorModal');
         renderAll();
-        showToast(`${vendor} ko ${fmtINR(amount)} payment save ho gaya!`, 'success');
+        showToast(`${vendor} ko ${fmtINR(amount)} (${pvMode}) payment save ho gaya!`, 'success');
+        window.__sendVendorWa(newVp.id);
       });
 
       window.__deleteVendorPayment = function (id) {
@@ -2978,7 +3200,10 @@
         document.getElementById('cReceived').value = c.received;
         document.getElementById('cCost').value = c.cost;
         document.getElementById('cMode').value = c.mode || 'UPI';
-        document.getElementById('cPayStatus').value = (c.status === 'Pending' || c.status === 'Customer Pending') ? 'Pending' : 'Received';
+        document.getElementById('cCustomerPhone').value = (state.customerPhones && state.customerPhones[c.customer]) || '';
+        document.getElementById('cVendorPhone').value = (state.vendorPhones && state.vendorPhones[c.vendor || 'Self / Direct']) || '';
+        document.getElementById('cPayStatus').value = c.status === 'Partial' ? 'Partial' : (c.status === 'Pending' || c.status === 'Customer Pending') ? 'Pending' : 'Received';
+        document.getElementById('cPaidAmount').value = c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? c.received : 0);
         document.getElementById('cNote').value = c.note || '';
         updateConsultProfitPreview();
         openModal('consultModal');
@@ -3584,14 +3809,14 @@
         const val = e.target.value;
         const inp = document.getElementById('cCustomer');
         if (val === '__NEW__') { inp.value = ''; inp.focus(); }
-        else if (val) { inp.value = val; }
+        else if (val) { inp.value = val; document.getElementById('cCustomerPhone').value = (state.customerPhones && state.customerPhones[val]) || ''; }
       });
 
       document.getElementById('cVendorSelect').addEventListener('change', (e) => {
         const val = e.target.value;
         const inp = document.getElementById('cVendor');
         if (val === '__NEW__') { inp.value = ''; inp.focus(); }
-        else if (val) { inp.value = val; applyAutoVendorRate(true); }
+        else if (val) { inp.value = val; document.getElementById('cVendorPhone').value = (state.vendorPhones && state.vendorPhones[val]) || ''; applyAutoVendorRate(true); }
       });
 
       document.getElementById('cVendor').addEventListener('change', () => applyAutoVendorRate(true));
@@ -3643,8 +3868,23 @@
           cost: Number(document.getElementById('cCost').value || 0),
           mode: document.getElementById('cMode').value,
           status: document.getElementById('cPayStatus').value,
+          paidAmount: (() => {
+            const rec = Number(document.getElementById('cReceived').value || 0);
+            const st = document.getElementById('cPayStatus').value;
+            const rawPaid = document.getElementById('cPaidAmount').value;
+            if (rawPaid !== '' && Number(rawPaid) >= 0) return Math.min(rec, Number(rawPaid));
+            if (st === 'Received') return rec;
+            return 0;
+          })(),
           note: document.getElementById('cNote').value.trim()
         };
+        if (entry.paidAmount >= entry.received && entry.received > 0) entry.status = 'Received';
+        else if (entry.paidAmount > 0 && entry.paidAmount < entry.received) entry.status = 'Partial';
+        else entry.status = 'Pending';
+        const cPh = document.getElementById('cCustomerPhone').value.trim();
+        const vPh = document.getElementById('cVendorPhone').value.trim();
+        if (entry.customer && cPh) state.customerPhones[entry.customer] = cPh;
+        if (entry.vendor && vPh) state.vendorPhones[entry.vendor] = vPh;
         if (entry.customer && !state.regularCustomers.includes(entry.customer)) {
           state.regularCustomers.push(entry.customer);
         }
@@ -3777,6 +4017,35 @@
 
       renderAll();
     })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+    let _deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      _deferredInstallPrompt = e;
+      const btn = document.getElementById('pwaInstallBtn');
+      if (btn) btn.style.display = 'inline-flex';
+    });
+    window.addEventListener('appinstalled', () => {
+      _deferredInstallPrompt = null;
+      const btn = document.getElementById('pwaInstallBtn');
+      if (btn) btn.style.display = 'none';
+    });
+    const _instBtn = document.getElementById('pwaInstallBtn');
+    if (_instBtn) {
+      _instBtn.addEventListener('click', async () => {
+        if (!_deferredInstallPrompt) return;
+        _deferredInstallPrompt.prompt();
+        try { await _deferredInstallPrompt.userChoice; } catch (err) {}
+        _deferredInstallPrompt = null;
+        _instBtn.style.display = 'none';
+      });
+    }
   </script>
 </body>
 </html>
