@@ -2,14 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#2563eb" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="FinanceApp" />
-  <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker — Local Offline App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Mera Finance &amp; Consultancy Tracker v12 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -251,8 +245,9 @@
     }
     .input:focus, .select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12); }
 
-    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-    .form-field { display: flex; flex-direction: column; gap: 5px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; width: 100%; }
+    .form-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; width: 100%; }
+    .form-field .input, .form-field .select { width: 100%; min-width: 0; max-width: 100%; }
     .form-field.full { grid-column: 1 / -1; }
     .form-label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
 
@@ -409,8 +404,8 @@
     .modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
     /* Toast */
-    .toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 200; display: flex; flex-direction: column; gap: 8px; }
-    .toast { background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 500; box-shadow: var(--shadow-lg); animation: fadeIn 0.2s ease; }
+    .toast-container { position: fixed; bottom: 20px; right: 12px; left: 12px; align-items: center; pointer-events: none; z-index: 200; display: flex; flex-direction: column; gap: 8px; }
+    .toast { background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 500; max-width: 100%; text-align: center; box-shadow: var(--shadow-lg); animation: fadeIn 0.2s ease; }
     .toast.success { background: #047857; }
     .toast.error { background: #be123c; }
 
@@ -459,6 +454,38 @@
       .nav-btn { min-width: 92px; font-size: 11.5px; padding: 9px 7px; }
       .hero-stats-box { grid-template-columns: 1fr 1fr; }
     }
+
+    /* Mobile / Samsung S24 right-side overflow guard */
+    html, body, .app-shell, .view-section {
+      width: 100%;
+      max-width: 100vw;
+      overflow-x: hidden;
+    }
+    .grid-2 > *, .grid-3 > *, .grid-4 > *, .hero-grid > *,
+    .card, .kpi-card, .table-wrap, .form-field, .control-group, .brand > div {
+      min-width: 0;
+      max-width: 100%;
+    }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    @media (max-width: 600px) {
+      .app-shell {
+        padding-left: max(10px, env(safe-area-inset-left));
+        padding-right: max(10px, env(safe-area-inset-right));
+      }
+      .card { padding: 14px 12px; }
+      .brand-title { font-size: 16px; line-height: 1.25; }
+      .brand-sub { flex-wrap: wrap; row-gap: 4px; }
+      .control-group { width: 100%; flex-wrap: wrap; }
+      .control-group > .input, .control-group > .select { min-width: 0 !important; flex: 1 1 140px; max-width: 100%; }
+      .filter-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+      .card-title { flex-wrap: wrap; gap: 6px; }
+      input, select, textarea { max-width: 100%; min-width: 0; }
+      .modal { padding: 16px 14px; max-width: calc(100vw - 16px); }
+    }
   </style>
 </head>
 <body>
@@ -471,6 +498,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v12</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -652,15 +680,20 @@
           <div class="table-wrap" id="regularCustomerTableWrap"></div>
         </div>
         <div class="card">
-          <div class="card-title">
+          <div class="card-title" style="flex-wrap:wrap;gap:6px">
             <span>Work Kisko Diya (Vendor / Operator Hisab)</span>
-            <button type="button" class="btn btn-cyan btn-sm" id="openVendorRatesBtn">⚙ Fix Rate Card</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn btn-emerald btn-sm" id="openPayVendorBtn">💸 Pay Vendor</button>
+              <button type="button" class="btn btn-cyan btn-sm" id="openVendorRatesBtn">⚙ Fix Rate Card</button>
+            </div>
           </div>
+          <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px">All-time total baki (sabhi months milakar) — kabhi bhi partial ya full payment record kar sakte hain.</div>
           <div style="display:flex;gap:8px;margin-bottom:10px">
             <input type="text" id="quickVendorInput" class="input" placeholder="Operator / Agent ka naam..." style="flex:1" />
             <button class="btn btn-primary btn-sm" id="quickAddVendorBtn">+ Vendor</button>
           </div>
           <div class="table-wrap" id="regularVendorTableWrap"></div>
+          <div id="vendorPaymentsWrap" style="margin-top:12px"></div>
         </div>
       </div>
 
@@ -980,11 +1013,10 @@
           </select>
         </div>
         <div class="form-field">
-          <label class="form-label" for="cPayStatus">Payment Status</label>
+          <label class="form-label" for="cPayStatus">Customer Payment Status</label>
           <select id="cPayStatus" class="select">
-            <option value="Settled">Done (Dono Clear)</option>
-            <option value="Samne Pending">Samne Dena Pending</option>
-            <option value="Customer Pending">Customer se Lena Pending</option>
+            <option value="Received">Payment Aaya (Received)</option>
+            <option value="Pending">Baki Hai (Pending)</option>
           </select>
         </div>
         <div class="form-field full">
@@ -1142,7 +1174,8 @@
             <input type="text" id="invName" class="input" style="flex:1" placeholder="e.g. HDFC Top 100, Nifty 50 SIP, SBI FD" required />
             <button type="button" class="btn btn-secondary btn-sm" id="searchMfBtn" title="Search MFAPI.in">Search Fund</button>
           </div>
-          <div id="mfSearchResults" style="display:none;max-height:150px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;background:var(--surface);margin-top:4px"></div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:3px">Tip: Short naam likhein jaise <strong>SBI Small</strong>, <strong>HDFC Mid</strong>, <strong>Parag Parikh</strong>, ya <strong>Nifty 50</strong>.</div>
+          <div id="mfSearchResults" style="display:none;max-height:190px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;background:var(--surface);margin-top:4px"></div>
         </div>
         <div class="form-field">
           <label class="form-label" for="invType">Type</label>
@@ -1168,7 +1201,7 @@
           <select id="invBankId" class="select"></select>
         </div>
         <div class="form-field">
-          <label class="form-label" for="invSchemeCode">MF Scheme Code (Optional)</label>
+          <label class="form-label" for="invSchemeCode">AMFI Code (6-digit, Folio nahi)</label>
           <div style="display:flex;gap:6px">
             <input type="text" id="invSchemeCode" class="input" style="flex:1;min-width:0" placeholder="e.g. 125497" />
             <button type="button" class="btn btn-cyan btn-sm" id="fetchSingleNavBtn">Fetch NAV</button>
@@ -1289,6 +1322,44 @@
     </div>
   </div>
 
+
+  <!-- Pay Vendor Modal -->
+  <div class="modal-backdrop" id="payVendorModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">💸 Vendor Payment Record</div>
+        <button class="btn btn-secondary btn-sm" data-close="payVendorModal">✕</button>
+      </div>
+      <form id="payVendorForm" class="form-grid">
+        <div class="form-field full">
+          <label class="form-label" for="pvVendor">Vendor / Operator</label>
+          <select id="pvVendor" class="select" required></select>
+          <div id="pvBalanceHint" style="font-size:11.5px;color:var(--amber);font-weight:600;margin-top:3px"></div>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="pvDate">Payment Date</label>
+          <input type="date" id="pvDate" class="input" required />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="pvAmount">Amount (₹)</label>
+          <input type="number" id="pvAmount" class="input" min="1" step="1" placeholder="e.g. 500" required />
+        </div>
+        <div class="form-field full">
+          <label class="form-label" for="pvSource">Kis Account / Cash se Diya?</label>
+          <select id="pvSource" class="select"></select>
+        </div>
+        <div class="form-field full">
+          <label class="form-label" for="pvNote">Note (Optional)</label>
+          <input type="text" id="pvNote" class="input" placeholder="e.g. UPI Ref, GPay, Cash..." />
+        </div>
+        <div class="modal-foot form-field full" style="flex-direction:row">
+          <button type="button" class="btn btn-secondary" data-close="payVendorModal">Cancel</button>
+          <button type="submit" class="btn btn-emerald">Save Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Confirm Modal -->
   <div class="modal-backdrop" id="confirmModal">
     <div class="modal" style="max-width:380px">
@@ -1400,6 +1471,7 @@
         pocketCash: 0,
         cashTransfers: [],
         sipPayments: [],
+        vendorPayments: [],
         accounts: [],
         investments: [],
         loans: [],
@@ -1449,6 +1521,11 @@
         s.pocketCash = Number(s.pocketCash || 0);
         s.cashTransfers = Array.isArray(s.cashTransfers) ? s.cashTransfers : [];
         s.sipPayments = Array.isArray(s.sipPayments) ? s.sipPayments : [];
+        s.vendorPayments = Array.isArray(s.vendorPayments) ? s.vendorPayments : [];
+        s.consultancyEntries = Array.isArray(s.consultancyEntries) ? s.consultancyEntries.map(c => ({
+          ...c,
+          status: (c.status === 'Customer Pending' || c.status === 'Pending') ? 'Pending' : 'Received'
+        })) : [];
         s.accounts = Array.isArray(s.accounts) ? s.accounts.map(a => ({
           id: a.id || uid('acc'),
           name: a.name || 'Account',
@@ -1936,7 +2013,9 @@
         const totalRec = filtered.reduce((a, c) => a + Number(c.received || 0), 0);
         const totalCost = filtered.reduce((a, c) => a + Number(c.cost || 0), 0);
         const netPL = totalRec - totalCost;
-        const pendingCount = filtered.filter(c => c.status !== 'Settled').length;
+        const custPendingRows = filtered.filter(c => c.status === 'Pending');
+        const pendingCount = custPendingRows.length;
+        const pendingAmt = custPendingRows.reduce((a, c) => a + Number(c.received || 0), 0);
 
         document.getElementById('consultKpis').innerHTML = `
           <div class="kpi-card">
@@ -1955,9 +2034,9 @@
             <div class="kpi-foot">Margin: ${totalRec > 0 ? ((netPL / totalRec) * 100).toFixed(1) : '0.0'}%</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-top"><span class="kpi-label">Pending Payments</span><span class="kpi-badge ${pendingCount > 0 ? 'badge-amber' : 'badge-emerald'}">${pendingCount}</span></div>
-            <div class="kpi-value">${pendingCount}</div>
-            <div class="kpi-foot">${pendingCount === 0 ? 'Sab hisab clear hai' : 'Pending entries check karein'}</div>
+            <div class="kpi-top"><span class="kpi-label">Customer Baki</span><span class="kpi-badge ${pendingCount > 0 ? 'badge-rose' : 'badge-emerald'}">${pendingCount}</span></div>
+            <div class="kpi-value" style="color:${pendingAmt > 0 ? 'var(--rose)' : 'var(--emerald)'}">${fmtINR(pendingAmt)}</div>
+            <div class="kpi-foot">${pendingCount === 0 ? 'Sab customer payment aa gaya' : `${pendingCount} entry baki hai`}</div>
           </div>
         `;
 
@@ -1998,7 +2077,7 @@
           const rows = filtered.filter(c => c.customer === name);
           const rec = rows.reduce((a, c) => a + Number(c.received || 0), 0);
           const cost = rows.reduce((a, c) => a + Number(c.cost || 0), 0);
-          const pendingFromCust = rows.filter(c => c.status === 'Customer Pending').reduce((a, c) => a + Number(c.received || 0), 0);
+          const pendingFromCust = rows.filter(c => c.status === 'Pending').reduce((a, c) => a + Number(c.received || 0), 0);
           return { name, count: rows.length, rec, profit: rec - cost, pendingFromCust };
         }).filter(x => x.count > 0 || state.regularCustomers.includes(x.name))
           .sort((a, b) => b.rec - a.rec);
@@ -2022,22 +2101,28 @@
             </table>
           `;
 
-        // Vendor / Operator ("Work Kisko Diya") Hisab Ledger
-        const allVendors = Array.from(new Set([...state.vendors, ...filtered.map(c => c.vendor || 'Self / Direct')]));
+        // Vendor / Operator ("Work Kisko Diya") ALL-TIME Hisab Ledger
+        const allVendors = Array.from(new Set([
+          ...state.vendors,
+          ...state.consultancyEntries.map(c => c.vendor || 'Self / Direct'),
+          ...(state.vendorPayments || []).map(p => p.vendor)
+        ]));
         const vendorLedger = allVendors.map(vName => {
-          const rows = filtered.filter(c => (c.vendor || 'Self / Direct') === vName);
+          const rows = state.consultancyEntries.filter(c => (c.vendor || 'Self / Direct') === vName);
           const totalCost = rows.reduce((a, c) => a + Number(c.cost || 0), 0);
-          const pendingToVendor = rows.filter(c => c.status === 'Samne Pending').reduce((a, c) => a + Number(c.cost || 0), 0);
-          const paidToVendor = Math.max(0, totalCost - pendingToVendor);
-          return { name: vName, count: rows.length, totalCost, paidToVendor, pendingToVendor };
-        }).filter(x => x.count > 0 || state.vendors.includes(x.name))
-          .sort((a, b) => b.totalCost - a.totalCost);
+          const paidToVendor = (state.vendorPayments || [])
+            .filter(p => p.vendor === vName)
+            .reduce((a, p) => a + Number(p.amount || 0), 0);
+          const bakiToVendor = totalCost - paidToVendor;
+          return { name: vName, count: rows.length, totalCost, paidToVendor, bakiToVendor };
+        }).filter(x => x.count > 0 || x.paidToVendor > 0 || state.vendors.includes(x.name))
+          .sort((a, b) => b.bakiToVendor - a.bakiToVendor || b.totalCost - a.totalCost);
 
         document.getElementById('regularVendorTableWrap').innerHTML = vendorLedger.length === 0
           ? `<div class="empty-state">Abhi koi vendor/agent add nahi hai.</div>`
           : `
             <table>
-              <thead><tr><th>Vendor / Agent</th><th class="text-right">Works</th><th class="text-right">Total Cost</th><th class="text-right">Diya</th><th class="text-right">Dena Baki</th></tr></thead>
+              <thead><tr><th>Vendor / Agent</th><th class="text-right">Works</th><th class="text-right">Total Cost</th><th class="text-right">Total Paid</th><th class="text-right">Total Baki</th><th class="text-right">Action</th></tr></thead>
               <tbody>
                 ${vendorLedger.map(v => `
                   <tr>
@@ -2045,11 +2130,38 @@
                     <td class="text-right num">${v.count}</td>
                     <td class="text-right num">${fmtINR(v.totalCost)}</td>
                     <td class="text-right num amt-in">${fmtINR(v.paidToVendor)}</td>
-                    <td class="text-right num" style="color:${v.pendingToVendor > 0 ? 'var(--amber)' : 'var(--emerald)'}">${fmtINR(v.pendingToVendor)}</td>
+                    <td class="text-right num" style="font-weight:700;color:${v.bakiToVendor > 0 ? 'var(--rose)' : 'var(--emerald)'}">${fmtINR(v.bakiToVendor)}</td>
+                    <td class="text-right" style="white-space:nowrap">
+                      <button type="button" class="btn ${v.bakiToVendor > 0 ? 'btn-emerald' : 'btn-secondary'} btn-sm" onclick="window.__openPayVendor('${escHtml(v.name).replace(/'/g, '')}')">Pay</button>
+                    </td>
                   </tr>
                 `).join('')}
               </tbody>
             </table>
+          `;
+
+        // Vendor Payment History
+        const vpList = (state.vendorPayments || []).slice().sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).slice(0, 15);
+        document.getElementById('vendorPaymentsWrap').innerHTML = vpList.length === 0
+          ? ''
+          : `
+            <div style="font-size:12px;font-weight:700;margin-bottom:6px;color:var(--text-muted)">Recent Vendor Payments</div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Date</th><th>Vendor</th><th>From</th><th class="text-right">Amount</th><th class="text-right">Undo</th></tr></thead>
+                <tbody>
+                  ${vpList.map(vp => `
+                    <tr>
+                      <td class="num" style="white-space:nowrap">${escHtml(vp.date)}</td>
+                      <td><strong>${escHtml(vp.vendor)}</strong>${vp.note ? `<div style="font-size:11px;color:var(--text-muted)">${escHtml(vp.note)}</div>` : ''}</td>
+                      <td style="font-size:11.5px;color:var(--text-muted)">${escHtml(vp.sourceLabel || 'Record Only')}</td>
+                      <td class="text-right num amt-in">${fmtINR(vp.amount)}</td>
+                      <td class="text-right"><button type="button" class="btn btn-danger-soft btn-sm" onclick="window.__deleteVendorPayment('${vp.id}')">×</button></td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
           `;
 
         // Populate datalists for quick entry
@@ -2077,18 +2189,21 @@
               <tbody>
                 ${filtered.map(c => {
                   const p = Number(c.received || 0) - Number(c.cost || 0);
-                  const stClass = c.status === 'Settled' ? 'badge-emerald' : c.status === 'Samne Pending' ? 'badge-amber' : 'badge-rose';
+                  const isPaid = c.status === 'Received';
+                  const stClass = isPaid ? 'badge-emerald' : 'badge-rose';
+                  const stText = isPaid ? 'Aa Gaya' : 'Baki';
                   return `
                     <tr>
                       <td class="num" style="white-space:nowrap">${escHtml(c.date)}</td>
                       <td><span class="kpi-badge badge-cyan">${escHtml(c.service)}</span></td>
-                      <td><strong>${escHtml(c.customer)}</strong><div style="font-size:11px;color:var(--text-muted)">${escHtml(c.note || c.mode)}</div></td>
+                      <td><strong>${escHtml(c.customer)}</strong><div style="font-size:11px;color:var(--text-muted)">${escHtml(c.note || c.mode)}${isPaid && c.paidDate ? ` • Paid: ${escHtml(c.paidDate)}` : ''}</div></td>
                       <td>${escHtml(c.vendor || 'Self / Direct')}</td>
                       <td class="text-right num">${fmtINR(c.received)}</td>
                       <td class="text-right num amt-out">${fmtINR(c.cost)}</td>
                       <td class="text-right num ${p >= 0 ? 'amt-in' : 'amt-out'}" style="white-space:nowrap">${p >= 0 ? '+' : ''}${fmtINR(p)}</td>
-                      <td><span class="kpi-badge ${stClass}">${escHtml(c.status)}</span></td>
+                      <td><span class="kpi-badge ${stClass}">${stText}</span></td>
                       <td class="text-right" style="white-space:nowrap">
+                        ${!isPaid ? `<button class="btn btn-emerald btn-sm" title="Customer payment aa gaya" onclick="window.__markCustPaid('${c.id}')">✓ Aaya</button>` : ''}
                         <button class="btn btn-secondary btn-sm" onclick="window.__editConsult('${c.id}')">Edit</button>
                         <button class="btn btn-danger-soft btn-sm" onclick="window.__deleteConsult('${c.id}')">Del</button>
                       </td>
@@ -2315,7 +2430,7 @@
                     : `<span style="color:var(--text-muted);font-size:11.5px">—</span>`;
                   return `
                     <tr>
-                      <td><strong>${escHtml(iv.name)}</strong><div style="font-size:11px;color:var(--text-muted)">${escHtml(iv.type)}${iv.sip > 0 ? ` • SIP ${fmtINR(iv.sip)} (Day ${iv.sipDay || 5}${bankObj ? ` ← ${escHtml(bankObj.name)}` : ''})` : ''}${iv.schemeCode ? ` • Code: ${escHtml(iv.schemeCode)}` : ''}${iv.lastNav > 0 ? ` • NAV: ₹${iv.lastNav.toFixed(2)}` : ''}</div></td>
+                      <td><button type="button" style="text-align:left;padding:0;font-weight:700;color:var(--primary-dark)" title="Tap to edit SIP / Investment" onclick="window.__editInv('${iv.id}')">${escHtml(iv.name)} ✎</button><div style="font-size:11px;color:var(--text-muted)">${escHtml(iv.type)}${iv.sip > 0 ? ` • SIP ${fmtINR(iv.sip)} (Day ${iv.sipDay || 5}${bankObj ? ` ← ${escHtml(bankObj.name)}` : ''})` : ''}${iv.schemeCode ? ` • Code: ${escHtml(iv.schemeCode)}` : ''}${iv.lastNav > 0 ? ` • NAV: ₹${iv.lastNav.toFixed(2)}` : ''}</div></td>
                       <td class="text-right num">${fmtINR(iv.invested)}</td>
                       <td class="text-right num amt-cyan">${fmtINR(iv.current)}</td>
                       <td class="text-right num ${gain >= 0 ? 'amt-in' : 'amt-out'}">${gain >= 0 ? '+' : ''}${fmtINR(gain)}</td>
@@ -2709,6 +2824,144 @@
         });
       };
 
+
+      window.__markCustPaid = function (id) {
+        const c = state.consultancyEntries.find(x => x.id === id);
+        if (!c) return;
+        c.status = 'Received';
+        c.paidDate = getNowLocalDate();
+        saveState();
+        renderConsultancy();
+        showToast(`${c.customer} ka payment Received mark ho gaya!`, 'success');
+      };
+
+      function getVendorBaki(vName) {
+        const totalCost = state.consultancyEntries
+          .filter(c => (c.vendor || 'Self / Direct') === vName)
+          .reduce((a, c) => a + Number(c.cost || 0), 0);
+        const totalPaid = (state.vendorPayments || [])
+          .filter(p => p.vendor === vName)
+          .reduce((a, p) => a + Number(p.amount || 0), 0);
+        return totalCost - totalPaid;
+      }
+
+      function populatePayVendorSources() {
+        const srcSel = document.getElementById('pvSource');
+        const opts = [
+          `<option value="RECORD_ONLY">Record Only (Balance change na ho)</option>`,
+          `<option value="POCKET_CASH">Pocket Cash (${fmtINR(state.pocketCash || 0)})</option>`,
+          `<option value="DRAWER_CASH">Drawer Cash (${fmtINR(state.drawerCash || 0)})</option>`,
+          ...state.accounts.map(a => `<option value="ACC:${escHtml(a.id)}">${escHtml(a.name)} (${fmtINR(a.balance || 0)})</option>`)
+        ];
+        srcSel.innerHTML = opts.join('');
+      }
+
+      function updatePvBalanceHint() {
+        const vName = document.getElementById('pvVendor').value;
+        const baki = vName ? getVendorBaki(vName) : 0;
+        const hint = document.getElementById('pvBalanceHint');
+        if (baki > 0) {
+          hint.textContent = `Total Baki: ${fmtINR(baki)}`;
+          hint.style.color = 'var(--rose)';
+        } else if (baki === 0) {
+          hint.textContent = 'Total Baki: ₹0 (Clear hai)';
+          hint.style.color = 'var(--emerald)';
+        } else {
+          hint.textContent = `Advance Paid: ${fmtINR(Math.abs(baki))}`;
+          hint.style.color = 'var(--cyan)';
+        }
+      }
+
+      window.__openPayVendor = function (preselectVendor) {
+        const allV = Array.from(new Set([
+          ...state.vendors,
+          ...state.consultancyEntries.map(c => c.vendor || 'Self / Direct'),
+          ...(state.vendorPayments || []).map(p => p.vendor)
+        ]));
+        if (allV.length === 0) {
+          showToast('Pehle koi Vendor add karein ya work entry daalein', 'error');
+          return;
+        }
+        const vSel = document.getElementById('pvVendor');
+        vSel.innerHTML = allV.map(v => `<option value="${escHtml(v)}">${escHtml(v)} (Baki: ${fmtINR(getVendorBaki(v))})</option>`).join('');
+        if (preselectVendor && allV.includes(preselectVendor)) vSel.value = preselectVendor;
+        document.getElementById('pvDate').value = getNowLocalDate();
+        const baki = getVendorBaki(vSel.value);
+        document.getElementById('pvAmount').value = baki > 0 ? Math.round(baki) : '';
+        document.getElementById('pvNote').value = '';
+        populatePayVendorSources();
+        updatePvBalanceHint();
+        openModal('payVendorModal');
+      };
+
+      document.getElementById('pvVendor').addEventListener('change', () => {
+        updatePvBalanceHint();
+        const baki = getVendorBaki(document.getElementById('pvVendor').value);
+        document.getElementById('pvAmount').value = baki > 0 ? Math.round(baki) : '';
+      });
+
+      document.getElementById('openPayVendorBtn').addEventListener('click', () => window.__openPayVendor(''));
+
+      document.getElementById('payVendorForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const vendor = document.getElementById('pvVendor').value;
+        const date = document.getElementById('pvDate').value || getNowLocalDate();
+        const amount = Math.round(Number(document.getElementById('pvAmount').value || 0));
+        const source = document.getElementById('pvSource').value || 'RECORD_ONLY';
+        const note = document.getElementById('pvNote').value.trim();
+        if (!vendor || amount <= 0) {
+          showToast('Sahi vendor aur amount daalein', 'error');
+          return;
+        }
+        let sourceLabel = 'Record Only';
+        if (source === 'POCKET_CASH') {
+          state.pocketCash = Math.round(Number(state.pocketCash || 0) - amount);
+          sourceLabel = 'Pocket Cash';
+        } else if (source === 'DRAWER_CASH') {
+          state.drawerCash = Math.round(Number(state.drawerCash || 0) - amount);
+          sourceLabel = 'Drawer Cash';
+        } else if (source.startsWith('ACC:')) {
+          const accId = source.slice(4);
+          const acc = state.accounts.find(a => a.id === accId);
+          if (acc) {
+            acc.balance = Math.round(Number(acc.balance || 0) - amount);
+            sourceLabel = acc.name;
+          }
+        }
+        state.vendorPayments.push({
+          id: uid('vp'),
+          vendor,
+          date,
+          amount,
+          source,
+          sourceLabel,
+          note
+        });
+        saveState();
+        closeModal('payVendorModal');
+        renderAll();
+        showToast(`${vendor} ko ${fmtINR(amount)} payment save ho gaya!`, 'success');
+      });
+
+      window.__deleteVendorPayment = function (id) {
+        askConfirm('Undo Vendor Payment?', 'Kya aap yeh vendor payment delete (undo) karna chahte hain?', () => {
+          const vp = (state.vendorPayments || []).find(x => x.id === id);
+          if (vp) {
+            const amt = Number(vp.amount || 0);
+            if (vp.source === 'POCKET_CASH') state.pocketCash = Math.round(Number(state.pocketCash || 0) + amt);
+            else if (vp.source === 'DRAWER_CASH') state.drawerCash = Math.round(Number(state.drawerCash || 0) + amt);
+            else if (vp.source && vp.source.startsWith('ACC:')) {
+              const acc = state.accounts.find(a => a.id === vp.source.slice(4));
+              if (acc) acc.balance = Math.round(Number(acc.balance || 0) + amt);
+            }
+          }
+          state.vendorPayments = (state.vendorPayments || []).filter(x => x.id !== id);
+          saveState();
+          renderAll();
+          showToast('Vendor payment undone!', 'success');
+        });
+      };
+
       window.__editConsult = function (id) {
         const c = state.consultancyEntries.find(x => x.id === id);
         if (!c) return;
@@ -2721,7 +2974,7 @@
         document.getElementById('cReceived').value = c.received;
         document.getElementById('cCost').value = c.cost;
         document.getElementById('cMode').value = c.mode || 'UPI';
-        document.getElementById('cPayStatus').value = c.status || 'Settled';
+        document.getElementById('cPayStatus').value = (c.status === 'Pending' || c.status === 'Customer Pending') ? 'Pending' : 'Received';
         document.getElementById('cNote').value = c.note || '';
         updateConsultProfitPreview();
         openModal('consultModal');
@@ -3035,15 +3288,46 @@
         }
         resultsEl.style.display = 'block';
         resultsEl.innerHTML = `<div style="padding:8px 10px;font-size:12px;color:var(--text-muted)">Searching MFapi.in...</div>`;
+        const stopWords = new Set(['fund','funds','plan','direct','regular','reg','dir','growth','g','gr','idcw','dividend','div','payout','reinv','sip','option','mutual','mf','scheme','the','of','and']);
+        const rawTokens = q.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+        const coreTokens = rawTokens.filter(t => !stopWords.has(t));
+        const candidates = [q];
+        const cleanJoined = coreTokens.join(' ');
+        if (cleanJoined && !candidates.includes(cleanJoined)) candidates.push(cleanJoined);
+        if (coreTokens.length >= 2) {
+          const firstTwo = coreTokens.slice(0, 2).join(' ');
+          if (!candidates.includes(firstTwo)) candidates.push(firstTwo);
+        }
+        if (coreTokens.length >= 1 && coreTokens[0].length >= 2 && !candidates.includes(coreTokens[0])) {
+          candidates.push(coreTokens[0]);
+        }
+        if (rawTokens.length >= 1 && rawTokens[0].length >= 2 && !candidates.includes(rawTokens[0])) {
+          candidates.push(rawTokens[0]);
+        }
         try {
-          const res = await fetch(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(q)}`);
-          if (!res.ok) throw new Error('Search failed');
-          const list = await res.json();
+          let list = [];
+          for (const term of candidates) {
+            const res = await fetch(`https://api.mfapi.in/mf/search?q=${encodeURIComponent(term)}`);
+            if (!res.ok) throw new Error('Search failed');
+            const data = await res.json();
+            if (Array.isArray(data) && data.length > 0) {
+              list = data;
+              break;
+            }
+          }
           if (!Array.isArray(list) || list.length === 0) {
-            resultsEl.innerHTML = `<div style="padding:8px 10px;font-size:12px;color:var(--text-muted)">Koi fund nahi mila.</div>`;
+            resultsEl.innerHTML = `<div style="padding:8px 10px;font-size:12px;color:var(--text-muted)">Koi fund nahi mila. Sirf short naam likhkar try karein — jaise <strong>SBI</strong>, <strong>HDFC Mid</strong>, <strong>Parag Parikh</strong>, ya <strong>Quant</strong>.</div>`;
             return;
           }
-          resultsEl.innerHTML = list.slice(0, 12).map(item => `
+          const scoreItem = (item) => {
+            const name = String(item.schemeName || '').toLowerCase();
+            let s = 0;
+            for (const t of rawTokens) { if (name.includes(t)) s += stopWords.has(t) ? 1 : 3; }
+            if (name.includes('direct') && name.includes('growth')) s += 0.5;
+            return s;
+          };
+          const ranked = list.slice().sort((a, b) => scoreItem(b) - scoreItem(a));
+          resultsEl.innerHTML = ranked.slice(0, 20).map(item => `
             <button type="button" style="display:block;width:100%;text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);font-size:12px"
               onclick="window.__pickMfScheme('${escHtml(item.schemeCode)}', '${escHtml(String(item.schemeName || '').replace(/'/g, ''))}')">
               <strong>${escHtml(item.schemeName)}</strong>
@@ -3058,7 +3342,13 @@
       document.getElementById('fetchSingleNavBtn').addEventListener('click', async () => {
         const code = document.getElementById('invSchemeCode').value.trim();
         const box = document.getElementById('invNavStatusBox');
-        if (!code) { showToast('Pehle MF Scheme Code daalein ya Search karein', 'error'); return; }
+        if (!code) { showToast('Pehle MF Scheme Code daalein ya Search Fund karein', 'error'); return; }
+        if (!/^\d{5,7}$/.test(code)) {
+          box.style.display = 'block';
+          box.textContent = 'Yeh Folio Number lag raha hai (/). AMFI Scheme Code sirf 6-digit number hota hai (jaise 125497). Upar Fund Name likhkar "Search Fund" dabayein!';
+          showToast('6-digit AMFI Code chahiye — Search Fund use karein', 'error');
+          return;
+        }
         box.style.display = 'block';
         box.textContent = 'Live NAV fetch ho raha hai...';
         try {
@@ -3442,13 +3732,6 @@
 
       renderAll();
     })();
-  </script>
-  <script>
-    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
-    }
   </script>
 </body>
 </html>
