@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v21 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v22 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -627,7 +627,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v21</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v22</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -1729,7 +1729,7 @@
         },
         consultancyServices: DEFAULT_SERVICES.slice(),
         regularCustomers: [],
-        vendors: ['Self / Direct'],
+        vendors: [],
         vendorRates: {},
         consultancyEntries: [],
         drawerCash: 0,
@@ -1758,7 +1758,8 @@
         s.consultancyServices = Array.isArray(s.consultancyServices) && s.consultancyServices.length > 0
           ? s.consultancyServices : DEFAULT_SERVICES.slice();
         s.regularCustomers = Array.isArray(s.regularCustomers) ? s.regularCustomers : [];
-        s.vendors = Array.isArray(s.vendors) && s.vendors.length > 0 ? s.vendors : ['Self / Direct'];
+        s.vendors = Array.isArray(s.vendors) ? s.vendors.filter(v => v !== 'Self / Direct') : [];
+        if (s.vendorPhones && s.vendorPhones['Self / Direct']) delete s.vendorPhones['Self / Direct'];
         s.vendorRates = (s.vendorRates && typeof s.vendorRates === 'object') ? s.vendorRates : {};
         s.consultancyEntries = Array.isArray(s.consultancyEntries) ? s.consultancyEntries.map(c => ({
           ...c,
@@ -2417,9 +2418,9 @@
         // Vendor / Operator ("Work Kisko Diya") ALL-TIME Hisab Ledger
         const allVendors = Array.from(new Set([
           ...state.vendors,
-          ...state.consultancyEntries.map(c => c.vendor || 'Self / Direct'),
-          ...(state.vendorPayments || []).map(p => p.vendor)
-        ]));
+          ...state.consultancyEntries.map(c => c.vendor).filter(Boolean),
+          ...(state.vendorPayments || []).map(p => p.vendor).filter(Boolean)
+        ])).filter(v => v !== 'Self / Direct');
         const vendorLedger = allVendors.map(vName => {
           const rows = state.consultancyEntries.filter(c => (c.vendor || 'Self / Direct') === vName);
           const totalCost = rows.reduce((a, c) => a + Number(c.cost || 0), 0);
