@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v17 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v20 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -492,9 +492,120 @@
       input, select, textarea { max-width: 100%; min-width: 0; }
       .modal { padding: 16px 14px; max-width: calc(100vw - 16px); }
     }
+
+    /* Privacy Blur Toggle */
+    body.privacy-blur .kpi-value,
+    body.privacy-blur .hero-value,
+    body.privacy-blur .balance-val,
+    body.privacy-blur #drawerCashVal,
+    body.privacy-blur #pocketCashVal {
+      filter: blur(7px);
+      user-select: none;
+      transition: filter 0.2s ease;
+    }
+
+    /* PIN Lock Overlay */
+    .pin-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: linear-gradient(135deg, #0f172a, #1e3a8a);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .pin-overlay.open { display: flex; }
+    .pin-box {
+      background: #fff;
+      border-radius: 20px;
+      padding: 26px 22px;
+      width: 100%;
+      max-width: 320px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+    }
+
+    /* Mobile Card View for wide tables on Samsung S24 */
+    @media (max-width: 600px) {
+      #investmentsTableWrap table,
+      #consultTableWrap table,
+      #recurringBillsWrap table {
+        display: block;
+      }
+      #investmentsTableWrap thead,
+      #consultTableWrap thead,
+      #recurringBillsWrap thead {
+        display: none;
+      }
+      #investmentsTableWrap tbody,
+      #consultTableWrap tbody,
+      #recurringBillsWrap tbody {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      #investmentsTableWrap tr,
+      #consultTableWrap tr,
+      #recurringBillsWrap tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px 10px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 10px 12px;
+        background: var(--surface-alt);
+      }
+      #investmentsTableWrap td,
+      #consultTableWrap td,
+      #recurringBillsWrap td {
+        border: none !important;
+        padding: 2px 0 !important;
+        text-align: left !important;
+        white-space: normal !important;
+      }
+      #investmentsTableWrap td:first-child,
+      #consultTableWrap td:nth-child(3),
+      #recurringBillsWrap td:first-child {
+        width: 100%;
+      }
+      #investmentsTableWrap td:last-child,
+      #consultTableWrap td:last-child,
+      #recurringBillsWrap td:last-child {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding-top: 6px !important;
+        border-top: 1px dashed var(--border) !important;
+        margin-top: 4px;
+      }
+    }
+
+    /* Print / PDF Report */
+    @media print {
+      .nav-tabs, .topbar-actions, .quick-menu, .mobile-fab, .filter-bar, #backupReminderBanner, .modal-backdrop, .toast-container, .pin-overlay, .btn {
+        display: none !important;
+      }
+      body { background: #fff !important; }
+      .app-shell { padding: 0 !important; max-width: 100% !important; }
+      .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+    }
   </style>
 </head>
 <body>
+  <div class="pin-overlay" id="pinOverlay">
+    <div class="pin-box">
+      <div style="font-size:32px;margin-bottom:6px">🔒</div>
+      <h3 style="margin-bottom:4px">App Locked</h3>
+      <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px">4-digit PIN daal kar unlock karein</p>
+      <input type="password" id="pinUnlockInput" class="input" inputmode="numeric" maxlength="4" placeholder="••••" style="text-align:center;font-size:22px;letter-spacing:8px;margin-bottom:12px" />
+      <div id="pinUnlockErr" style="font-size:12px;color:var(--rose);min-height:16px;margin-bottom:8px"></div>
+      <button type="button" class="btn btn-primary" style="width:100%" id="pinUnlockBtn">Unlock</button>
+    </div>
+  </div>
   <div class="app-shell">
     <!-- Top Bar -->
     <header class="topbar">
@@ -504,7 +615,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v17</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v20</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -512,11 +623,19 @@
       <div class="topbar-actions">
         <button class="btn btn-cyan btn-sm desktop-add-btn" id="openAddConsultTopBtn">+ Consultancy Work</button>
         <button class="btn btn-emerald btn-sm" id="pwaInstallBtn" style="display:none">📲 Install App</button>
+        <button class="btn btn-secondary btn-sm" id="privacyToggleBtn" title="Hide / Show balances">👁 Hide</button>
         <button class="btn btn-secondary btn-sm" id="quickExportBtn">↓ Backup JSON</button>
         <button class="btn btn-primary desktop-add-btn" id="openAddTxBtn">+ Add Entry</button>
       </div>
     </header>
 
+    <div id="backupReminderBanner" class="notice-box" style="display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <span id="backupReminderText">Backup reminder</span>
+      <div style="display:flex;gap:6px">
+        <button type="button" class="btn btn-primary btn-sm" id="bannerBackupNowBtn">↓ Backup Now</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="bannerDismissBtn">Later</button>
+      </div>
+    </div>
     <!-- Navigation -->
     <nav class="nav-tabs" aria-label="Main navigation">
       <button class="nav-btn active" data-view="monthly">📊 Monthly</button>
@@ -575,6 +694,19 @@
             <span class="card-sub" id="totalExpenseLabel"></span>
           </div>
           <div id="categoryBreakdown" class="cat-list"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-title" style="flex-wrap:wrap;gap:6px">
+          <span>📈 6-Month Trend (Income vs Expenses vs Consultancy Profit)</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="printReportBtn">🖨 Print / PDF</button>
+        </div>
+        <div id="trend6mChart" class="chart-box"></div>
+        <div class="legend-row">
+          <span><i class="legend-dot" style="background:#059669"></i>Total Income</span>
+          <span><i class="legend-dot" style="background:#e11d48"></i>Expenses + EMI</span>
+          <span><i class="legend-dot" style="background:#0891b2"></i>Consultancy Profit</span>
         </div>
       </div>
 
@@ -850,6 +982,20 @@
         </div>
         <div class="table-wrap" id="wealthLoansTableWrap"></div>
       </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-title" style="flex-wrap:wrap;gap:6px">
+          <span>🔁 Recurring Monthly Bills Checklist</span>
+          <span class="card-sub" id="recurringBillsSub">Fixed monthly bills</span>
+        </div>
+        <form id="addBillForm" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+          <input type="text" id="billNameInput" class="input" placeholder="Bill (Rent, Light, Wi-Fi...)" style="flex:2;min-width:130px" required />
+          <input type="number" id="billAmtInput" class="input" placeholder="₹ Amt" min="1" step="1" style="flex:1;min-width:85px" required />
+          <input type="number" id="billDayInput" class="input" placeholder="Day" min="1" max="31" value="5" style="width:65px" />
+          <button type="submit" class="btn btn-primary btn-sm">+ Add Bill</button>
+        </form>
+        <div class="table-wrap" id="recurringBillsWrap"></div>
+      </div>
     </section>
 
     <!-- 6. TARGETS & BACKUP -->
@@ -859,6 +1005,17 @@
           <div class="card-title">
             <span>Monthly Targets (INR)</span>
             <span class="card-sub">Dashboards auto-update</span>
+          </div>
+          <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+              <strong style="font-size:13px">🔒 App Lock (4-Digit Local PIN)</strong>
+              <span class="kpi-badge badge-emerald" id="pinStatusBadge">Off</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input type="password" id="pinSetupInput" class="input" inputmode="numeric" maxlength="4" placeholder="4-digit PIN" style="width:130px" />
+              <button type="button" class="btn btn-primary btn-sm" id="savePinBtn">Set / Update PIN</button>
+              <button type="button" class="btn btn-danger-soft btn-sm" id="removePinBtn">Remove PIN</button>
+            </div>
           </div>
           <form id="targetsForm" class="form-grid">
             <div class="form-field">
@@ -968,6 +1125,10 @@
             <option value="Card">Card</option>
             <option value="Auto-Debit">Auto-Debit</option>
           </select>
+        </div>
+        <div class="form-field full" id="txBankField" style="display:none">
+          <label class="form-label" for="txBankAccount">Bank Account (Balance Auto-Update)</label>
+          <select id="txBankAccount" class="select"></select>
         </div>
         <div class="form-field full">
           <label class="form-label" for="txAmount">Amount (₹)</label>
@@ -1389,6 +1550,10 @@
           <input type="tel" id="cpPhone" class="input" placeholder="10-digit mobile" maxlength="15" />
         </div>
         <div class="form-field full">
+          <label class="form-label" for="cpDest">Kis Account / Cash mein Aaya? (Auto-Add)</label>
+          <select id="cpDest" class="select"></select>
+        </div>
+        <div class="form-field full">
           <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer">
             <input type="checkbox" id="cpSendWa" checked />
             <span>Save ke baad WhatsApp message open karein</span>
@@ -1616,6 +1781,10 @@
         s.consultancyName = String(s.consultancyName || '').trim();
         s.customerPhones = (s.customerPhones && typeof s.customerPhones === 'object') ? s.customerPhones : {};
         s.vendorPhones = (s.vendorPhones && typeof s.vendorPhones === 'object') ? s.vendorPhones : {};
+        s.recurringBills = Array.isArray(s.recurringBills) ? s.recurringBills : [];
+        s.billPayments = Array.isArray(s.billPayments) ? s.billPayments : [];
+        s.appPin = String(s.appPin || '');
+        s.lastBackupDate = String(s.lastBackupDate || '');
         s.consultancyEntries = Array.isArray(s.consultancyEntries) ? s.consultancyEntries.map(c => {
           const rec = Number(c.received || 0);
           let status = c.status;
@@ -1721,7 +1890,10 @@
         setTimeout(() => el.remove(), 3000);
       }
 
-      function openModal(id) { document.getElementById(id).classList.add('open'); }
+      function openModal(id) {
+        if (id === 'txModal' && !document.getElementById('txId').value) {
+          populateTxBankDropdown('');
+        } document.getElementById(id).classList.add('open'); }
       function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
       function askConfirm(title, message, onOk) {
@@ -1736,10 +1908,11 @@
         const cTx = state.consultancyEntries.filter(c => c.date && c.date.startsWith(ym));
 
         const salary = tx.filter(t => t.type === 'Salary Income').reduce((s, t) => s + Number(t.amount || 0), 0);
-        const other = tx.filter(t => t.type === 'Other Income').reduce((s, t) => s + Number(t.amount || 0), 0);
+        const otherDirect = tx.filter(t => t.type === 'Other Income').reduce((s, t) => s + Number(t.amount || 0), 0);
         const consultReceived = cTx.reduce((s, c) => s + Number(c.received || 0), 0);
         const consultCost = cTx.reduce((s, c) => s + Number(c.cost || 0), 0);
         const consultProfit = consultReceived - consultCost;
+        const other = otherDirect + consultProfit;
 
         const totalIncome = salary + other;
         const dailyExpenses = tx.filter(t => t.type === 'Daily Expense').reduce((s, t) => s + Number(t.amount || 0), 0);
@@ -1993,7 +2166,10 @@
         const s = getMonthStats(ym);
         const dayTx = state.transactions.filter(t => t.date === selectedDate);
         const dayIncDirect = dayTx.filter(t => t.type.includes('Income')).reduce((a, t) => a + Number(t.amount || 0), 0);
-        const dayInc = dayIncDirect;
+        const dayConsultProfit = state.consultancyEntries
+          .filter(c => c.date === selectedDate)
+          .reduce((a, c) => a + (Number(c.received || 0) - Number(c.cost || 0)), 0);
+        const dayInc = dayIncDirect + dayConsultProfit;
         const dayExp = dayTx.filter(t => t.type === 'Daily Expense' || t.type === 'Monthly Expense').reduce((a, t) => a + Number(t.amount || 0), 0);
         const dayEmi = dayTx.filter(t => t.type === 'Loan EMI').reduce((a, t) => a + Number(t.amount || 0), 0);
         const dayNet = dayInc - dayExp - dayEmi;
@@ -2676,7 +2852,213 @@
         document.getElementById('calcDailyTarget').textContent = fmtINR(Math.round(total / daysInMonth(selectedMonth)));
       }
 
+
+      // === v20 Features: Privacy Toggle, PIN Lock, 7-Day Backup Banner, Recurring Bills, 6-Month Trend ===
+      const privBtn = document.getElementById('privacyToggleBtn');
+      if (privBtn) {
+        privBtn.addEventListener('click', () => {
+          document.body.classList.toggle('privacy-blur');
+          privBtn.textContent = document.body.classList.contains('privacy-blur') ? '👁 Show' : '👁 Hide';
+        });
+      }
+
+      const printBtn = document.getElementById('printReportBtn');
+      if (printBtn) printBtn.addEventListener('click', () => window.print());
+
+      function renderPinStatus() {
+        const b = document.getElementById('pinStatusBadge');
+        if (!b) return;
+        if (state.appPin) { b.textContent = 'On'; b.className = 'kpi-badge badge-emerald'; }
+        else { b.textContent = 'Off'; b.className = 'kpi-badge badge-amber'; }
+      }
+
+      function checkPinLockOnBoot() {
+        if (state.appPin && state.appPin.length === 4) {
+          document.getElementById('pinOverlay').classList.add('open');
+          setTimeout(() => document.getElementById('pinUnlockInput').focus(), 100);
+        }
+        renderPinStatus();
+      }
+
+      document.getElementById('pinUnlockBtn').addEventListener('click', () => {
+        const val = document.getElementById('pinUnlockInput').value.trim();
+        if (val === state.appPin) {
+          document.getElementById('pinOverlay').classList.remove('open');
+          document.getElementById('pinUnlockInput').value = '';
+          document.getElementById('pinUnlockErr').textContent = '';
+        } else {
+          document.getElementById('pinUnlockErr').textContent = 'Galat PIN — dobara try karein.';
+        }
+      });
+
+      document.getElementById('savePinBtn').addEventListener('click', () => {
+        const val = document.getElementById('pinSetupInput').value.trim();
+        if (!/^\d{4}$/.test(val)) { showToast('Exact 4 digits ka PIN daalein', 'error'); return; }
+        state.appPin = val;
+        document.getElementById('pinSetupInput').value = '';
+        saveState();
+        renderPinStatus();
+        showToast('4-digit App PIN set ho gaya!', 'success');
+      });
+
+      document.getElementById('removePinBtn').addEventListener('click', () => {
+        state.appPin = '';
+        saveState();
+        renderPinStatus();
+        showToast('App PIN hata diya gaya', 'success');
+      });
+
+      let _backupBannerDismissed = false;
+      function renderBackupBanner() {
+        const el = document.getElementById('backupReminderBanner');
+        if (!el || _backupBannerDismissed) { if (el) el.style.display = 'none'; return; }
+        const totalRecs = (state.transactions || []).length + (state.consultancyEntries || []).length + (state.accounts || []).length + (state.investments || []).length;
+        if (totalRecs === 0) { el.style.display = 'none'; return; }
+        const todayMs = new Date(getNowLocalDate() + 'T00:00:00').getTime();
+        const last = state.lastBackupDate;
+        const diff = last ? Math.floor((todayMs - new Date(last + 'T00:00:00').getTime()) / 86400000) : 999;
+        if (!last || diff >= 7) {
+          el.style.display = 'flex';
+          document.getElementById('backupReminderText').textContent = last
+            ? `Safety Tip: Pichhla Backup ${diff} din pehle liya tha. Naya JSON backup save kar lein!`
+            : 'Safety Tip: Aapka data local hai — abhi ek JSON backup save kar lein!';
+        } else {
+          el.style.display = 'none';
+        }
+      }
+      document.getElementById('bannerBackupNowBtn').addEventListener('click', exportJSON);
+      document.getElementById('bannerDismissBtn').addEventListener('click', () => {
+        _backupBannerDismissed = true;
+        document.getElementById('backupReminderBanner').style.display = 'none';
+      });
+
+      function renderRecurringBills() {
+        const wrap = document.getElementById('recurringBillsWrap');
+        const sub = document.getElementById('recurringBillsSub');
+        if (!wrap) return;
+        const bills = state.recurringBills || [];
+        const totalBill = bills.reduce((a, b) => a + Number(b.amount || 0), 0);
+        if (sub) sub.textContent = `${bills.length} bill(s) • ${fmtINR(totalBill)}/mo`;
+        if (bills.length === 0) {
+          wrap.innerHTML = `<div class="empty-state">Abhi koi fixed bill nahi hai (Rent, Light Bill, Wi-Fi...).</div>`;
+          return;
+        }
+        wrap.innerHTML = `
+          <table>
+            <thead><tr><th>Bill</th><th class="text-right">Amount</th><th>Due Day</th><th>Status (${fmtMonthName(selectedMonth)})</th><th class="text-right">Actions</th></tr></thead>
+            <tbody>
+              ${bills.map(b => {
+                const paidRec = (state.billPayments || []).find(p => p.billId === b.id && p.month === selectedMonth);
+                return `
+                  <tr>
+                    <td><strong>${escHtml(b.name)}</strong></td>
+                    <td class="text-right num">${fmtINR(b.amount)}</td>
+                    <td class="num">Day ${b.day || 5}</td>
+                    <td>${paidRec ? `<span class="kpi-badge badge-emerald">Paid</span>` : `<span class="kpi-badge badge-amber">Due</span>`}</td>
+                    <td class="text-right" style="white-space:nowrap">
+                      ${paidRec
+                        ? `<button type="button" class="btn btn-secondary btn-sm" onclick="window.__undoBill('${paidRec.id}')">Undo</button>`
+                        : `<button type="button" class="btn btn-emerald btn-sm" onclick="window.__payBill('${b.id}')">Pay ${fmtINR(b.amount)}</button>`}
+                      <button type="button" class="btn btn-danger-soft btn-sm" onclick="window.__delBill('${b.id}')">Del</button>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+
+      document.getElementById('addBillForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('billNameInput').value.trim();
+        const amount = Math.round(Number(document.getElementById('billAmtInput').value || 0));
+        const day = Math.min(31, Math.max(1, Number(document.getElementById('billDayInput').value || 5)));
+        if (!name || amount <= 0) return;
+        state.recurringBills.push({ id: uid('bill'), name, amount, day });
+        document.getElementById('addBillForm').reset();
+        document.getElementById('billDayInput').value = 5;
+        saveState(); renderAll(); showToast(`Bill added: ${name}`, 'success');
+      });
+
+      window.__payBill = function (billId) {
+        const b = (state.recurringBills || []).find(x => x.id === billId);
+        if (!b) return;
+        const firstAcc = state.accounts[0];
+        const tx = {
+          id: uid('tx'),
+          date: getNowLocalDate(),
+          type: 'Monthly Expense',
+          category: 'Utilities / Bills',
+          mode: firstAcc ? 'Bank Transfer' : 'Pocket Cash',
+          bankAccountId: firstAcc ? firstAcc.id : '',
+          amount: Number(b.amount || 0),
+          desc: `Monthly Bill: ${b.name}`
+        };
+        state.transactions.push(tx);
+        applyCashEffect(tx, 1);
+        state.billPayments.push({ id: uid('bp'), billId: b.id, month: selectedMonth, txId: tx.id });
+        saveState(); renderAll(); showToast(`${b.name} (${fmtINR(b.amount)}) paid!`, 'success');
+      };
+
+      window.__undoBill = function (bpId) {
+        const bp = (state.billPayments || []).find(x => x.id === bpId);
+        if (bp) {
+          const tx = state.transactions.find(t => t.id === bp.txId);
+          if (tx) applyCashEffect(tx, -1);
+          state.transactions = state.transactions.filter(t => t.id !== bp.txId);
+        }
+        state.billPayments = (state.billPayments || []).filter(x => x.id !== bpId);
+        saveState(); renderAll(); showToast('Bill payment undone', 'success');
+      };
+
+      window.__delBill = function (billId) {
+        state.recurringBills = (state.recurringBills || []).filter(x => x.id !== billId);
+        saveState(); renderAll(); showToast('Bill removed', 'success');
+      };
+
+      function render6MonthTrend() {
+        const box = document.getElementById('trend6mChart');
+        if (!box) return;
+        const [sy, sm] = selectedMonth.split('-').map(Number);
+        const months = [];
+        for (let i = 5; i >= 0; i--) {
+          const d = new Date(sy, (sm - 1) - i, 1);
+          const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          const st = getMonthStats(ym);
+          const shortLbl = d.toLocaleString('en-US', { month: 'short' });
+          months.push({ ym, lbl: shortLbl, inc: st.totalIncome, out: st.totalExpenses + st.emiPaid, cp: Math.max(0, st.consultProfit) });
+        }
+        const maxVal = Math.max(1000, ...months.flatMap(m => [m.inc, m.out, m.cp]));
+        const W = 540, H = 180, padL = 46, padB = 26, padT = 12, padR = 10;
+        const plotW = W - padL - padR, plotH = H - padT - padB;
+        const grpW = plotW / months.length;
+        const barW = Math.min(16, (grpW - 14) / 3);
+        const bars = months.map((m, i) => {
+          const x0 = padL + i * grpW + (grpW - barW * 3 - 4) / 2;
+          const h1 = (m.inc / maxVal) * plotH;
+          const h2 = (m.out / maxVal) * plotH;
+          const h3 = (m.cp / maxVal) * plotH;
+          return `
+            <rect x="${x0}" y="${padT + plotH - h1}" width="${barW}" height="${h1}" rx="3" fill="#059669"></rect>
+            <rect x="${x0 + barW + 2}" y="${padT + plotH - h2}" width="${barW}" height="${h2}" rx="3" fill="#e11d48"></rect>
+            <rect x="${x0 + (barW + 2) * 2}" y="${padT + plotH - h3}" width="${barW}" height="${h3}" rx="3" fill="#0891b2"></rect>
+            <text x="${padL + i * grpW + grpW / 2}" y="${H - 7}" text-anchor="middle" font-size="10.5" fill="#64748b">${m.lbl}</text>
+          `;
+        }).join('');
+        box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">
+          <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#e2e8f0" />
+          <text x="${padL - 6}" y="${padT + 9}" text-anchor="end" font-size="9.5" fill="#94a3b8">${fmtINR(maxVal)}</text>
+          <text x="${padL - 6}" y="${padT + plotH}" text-anchor="end" font-size="9.5" fill="#94a3b8">₹0</text>
+          ${bars}
+        </svg>`;
+      }
+
       function renderAll() {
+        renderBackupBanner();
+        renderPinStatus();
+        renderRecurringBills();
+        render6MonthTrend();
         renderMonthly();
         renderDaily();
         renderConsultancy();
@@ -2961,17 +3343,53 @@
         document.getElementById('txType').value = t.type;
         populateCategoryDropdown(t.type, t.category);
         document.getElementById('txMode').value = t.mode;
+        populateTxBankDropdown(t.bankAccountId || '');
         document.getElementById('txAmount').value = t.amount;
         document.getElementById('txDesc').value = t.desc || '';
         openModal('txModal');
       };
 
+      const BANK_MODES = new Set(['UPI', 'Bank Transfer', 'Card', 'Auto-Debit']);
+
+      function isBankMode(mode) {
+        return BANK_MODES.has(mode);
+      }
+
+      function populateTxBankDropdown(selectedAccId) {
+        const sel = document.getElementById('txBankAccount');
+        const field = document.getElementById('txBankField');
+        const mode = document.getElementById('txMode').value;
+        if (!sel || !field) return;
+        if (isBankMode(mode) && state.accounts.length > 0) {
+          field.style.display = 'flex';
+          sel.innerHTML = state.accounts.map(a =>
+            `<option value="${escHtml(a.id)}">${escHtml(a.name)} (${fmtINR(a.balance || 0)})</option>`
+          ).join('') + `<option value="">-- Don't adjust bank balance --</option>`;
+          if (selectedAccId !== undefined && selectedAccId !== null && selectedAccId !== '') {
+            sel.value = state.accounts.some(a => a.id === selectedAccId) ? selectedAccId : state.accounts[0].id;
+          } else {
+            sel.value = state.accounts[0].id;
+          }
+        } else {
+          field.style.display = 'none';
+          sel.innerHTML = '';
+        }
+      }
+
       function applyCashEffect(entry, sign) {
         if (!entry) return;
         const amt = Number(entry.amount || 0);
         const delta = (entry.type.includes('Income') ? amt : -amt) * sign;
-        if (entry.mode === 'Pocket Cash') state.pocketCash = Math.round(Number(state.pocketCash || 0) + delta);
-        else if (entry.mode === 'Drawer Cash') state.drawerCash = Math.round(Number(state.drawerCash || 0) + delta);
+        if (entry.mode === 'Pocket Cash') {
+          state.pocketCash = Math.round(Number(state.pocketCash || 0) + delta);
+        } else if (entry.mode === 'Drawer Cash') {
+          state.drawerCash = Math.round(Number(state.drawerCash || 0) + delta);
+        } else if (isBankMode(entry.mode) && entry.bankAccountId) {
+          const acc = state.accounts.find(a => a.id === entry.bankAccountId);
+          if (acc) {
+            acc.balance = Math.round(Number(acc.balance || 0) + delta);
+          }
+        }
       }
 
       window.__deleteTx = function (id) {
@@ -3191,6 +3609,16 @@
         document.getElementById('cpAmount').value = baki > 0 ? Math.round(baki) : '';
         document.getElementById('cpMode').value = c.mode || 'UPI';
         document.getElementById('cpPhone').value = (state.customerPhones && state.customerPhones[c.customer]) || '';
+        const cpDest = document.getElementById('cpDest');
+        if (cpDest) {
+          cpDest.innerHTML = [
+            `<option value="RECORD_ONLY">Record Only (Balance change na ho)</option>`,
+            `<option value="POCKET_CASH">Pocket Cash (${fmtINR(state.pocketCash || 0)})</option>`,
+            `<option value="DRAWER_CASH">Drawer Cash (${fmtINR(state.drawerCash || 0)})</option>`,
+            ...state.accounts.map(a => `<option value="ACC:${escHtml(a.id)}">${escHtml(a.name)} (${fmtINR(a.balance || 0)})</option>`)
+          ].join('');
+          cpDest.value = (c.mode === 'Cash') ? 'POCKET_CASH' : (state.accounts[0] ? `ACC:${state.accounts[0].id}` : 'RECORD_ONLY');
+        }
         document.getElementById('cpSendWa').checked = true;
         openModal('custPayModal');
       };
@@ -3212,9 +3640,16 @@
         c.mode = mode;
         c.paidDate = date;
         c.status = c.paidAmount >= rec ? 'Received' : 'Partial';
+        const dest = document.getElementById('cpDest') ? document.getElementById('cpDest').value : 'RECORD_ONLY';
+        if (dest === 'POCKET_CASH') state.pocketCash = Math.round(Number(state.pocketCash || 0) + amt);
+        else if (dest === 'DRAWER_CASH') state.drawerCash = Math.round(Number(state.drawerCash || 0) + amt);
+        else if (dest && dest.startsWith('ACC:')) {
+          const acc = state.accounts.find(a => a.id === dest.slice(4));
+          if (acc) acc.balance = Math.round(Number(acc.balance || 0) + amt);
+        }
         saveState();
         closeModal('custPayModal');
-        renderConsultancy();
+        renderAll();
         showToast(`${c.customer} se ${fmtINR(amt)} (${mode}) save ho gaya!`, 'success');
         if (document.getElementById('cpSendWa').checked) {
           window.__sendCustWa(c.id, amt, mode);
@@ -3541,6 +3976,9 @@
       }
 
       function exportJSON() {
+        state.lastBackupDate = getNowLocalDate();
+        saveState();
+        renderBackupBanner();
         downloadFile(JSON.stringify(state, null, 2), `finance_consultancy_backup_${getNowLocalDate()}.json`, 'application/json');
         showToast('Full Backup JSON download ho gaya!', 'success');
       }
@@ -4005,6 +4443,8 @@
       document.getElementById('cReceived').addEventListener('input', updateConsultProfitPreview);
       document.getElementById('cCost').addEventListener('input', updateConsultProfitPreview);
 
+      document.getElementById('txMode').addEventListener('change', () => populateTxBankDropdown(''));
+
       document.getElementById('txForm').addEventListener('submit', (e) => {
         e.preventDefault();
         const id = document.getElementById('txId').value;
@@ -4014,6 +4454,9 @@
           type: document.getElementById('txType').value,
           category: document.getElementById('txCategory').value,
           mode: document.getElementById('txMode').value,
+          bankAccountId: isBankMode(document.getElementById('txMode').value)
+            ? (document.getElementById('txBankAccount').value || '')
+            : '',
           amount: Number(document.getElementById('txAmount').value),
           desc: document.getElementById('txDesc').value.trim()
         };
@@ -4196,6 +4639,7 @@
       });
 
       renderAll();
+      checkPinLockOnBoot();
     })();
   </script>
   <script>
