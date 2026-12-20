@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v22 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v23 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -627,7 +627,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v22</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v23</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -1186,7 +1186,6 @@
           <label class="form-label" for="cVendor">Work Kisko Diya (Vendor / Agent)</label>
           <select id="cVendorSelect" class="select" style="margin-bottom:6px"></select>
           <input type="text" id="cVendor" class="input" list="vendorDatalist" placeholder="Ya naya vendor naam likhein..." />
-          <input type="tel" id="cVendorPhone" class="input" placeholder="Vendor Mobile (10-digit, WhatsApp)" style="margin-top:6px" maxlength="15" />
           <datalist id="vendorDatalist"></datalist>
         </div>
         <div class="form-field">
@@ -2447,6 +2446,7 @@
                     <td class="text-right num" style="font-weight:700;color:${v.bakiToVendor > 0 ? 'var(--rose)' : 'var(--emerald)'}">${fmtINR(v.bakiToVendor)}</td>
                     <td class="text-right" style="white-space:nowrap">
                       <button type="button" class="btn ${v.bakiToVendor > 0 ? 'btn-emerald' : 'btn-secondary'} btn-sm" onclick="window.__openPayVendor('${escHtml(v.name).replace(/'/g, '')}')">Pay</button>
+                      <button type="button" class="btn btn-danger-soft btn-sm" title="Remove Vendor" onclick="window.__removeVendor('${escHtml(v.name).replace(/'/g, '')}')">Del</button>
                     </td>
                   </tr>
                 `).join('')}
@@ -3093,6 +3093,45 @@
         </svg>`;
       }
 
+      function applyMonthlyLoanInterest() {
+        const now = new Date();
+        const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const lastDay = daysInMonth(currentYm);
+        const isLastDay = now.getDate() === lastDay;
+        let changed = false;
+        state.loans.forEach(l => {
+          l.interestLog = l.interestLog || [];
+          const rate = Number(l.interestRate || 0);
+          if (rate <= 0 || Number(l.outstanding || 0) <= 0) return;
+          // Check if current month's interest should be posted on last day, OR if any past month since lastInterestMonth is missing
+          const targetYm = isLastDay ? currentYm : (() => {
+            const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          })();
+          if (!l.lastInterestMonth) {
+            l.lastInterestMonth = targetYm;
+            return;
+          }
+          let cur = l.lastInterestMonth;
+          while (cur < targetYm) {
+            const [y, m] = cur.split('-').map(Number);
+            const nd = new Date(y, m, 1);
+            const nextYm = `${nd.getFullYear()}-${String(nd.getMonth() + 1).padStart(2, '0')}`;
+            if (!l.interestLog.some(x => x.month === nextYm)) {
+              const monthlyInterest = Math.round(Number(l.outstanding || 0) * (rate / 12 / 100));
+              if (monthlyInterest > 0) {
+                l.outstanding = Math.round(Number(l.outstanding || 0) + monthlyInterest);
+                l.interestLog.push({ month: nextYm, amount: monthlyInterest, date: `${nextYm}-${String(daysInMonth(nextYm)).padStart(2, '0')}` });
+                changed = true;
+              }
+            }
+            cur = nextYm;
+            l.lastInterestMonth = nextYm;
+          }
+        });
+        if (changed) saveState();
+      }
+
       function renderAll() {
         renderBackupBanner();
         renderPinStatus();
@@ -3170,7 +3209,10 @@
         const svName = document.getElementById('cService').value;
         const hint = document.getElementById('cAutoRateHint');
         const rate = getVendorFixRate(vName, svName);
-        if (rate) {
+        if (!vName || vName === 'Self / Direct') {
+          if (force) document.getElementById('cCost').value = 0;
+          hint.textContent = 'Self / Direct: Vendor cost set to ₹0';
+        } else if (rate) {
           if (force) document.getElementById('cCost').value = rate.price;
           hint.textContent = `Fix Rate applied: ${rate.label} = ${fmtINR(rate.price)}`;
         } else {
@@ -3419,7 +3461,7 @@
         if (!entry) return;
         const amt = Number(entry.amount || 0);
         const delta = (entry.type.includes('Income') ? amt : -amt) * sign;
-        if (entry.mode === 'Pocket Cash') {
+        if (entry.mode === 'Pocket Cash' || entry.mode === 'Cash') {
           state.pocketCash = Math.round(Number(state.pocketCash || 0) + delta);
         } else if (entry.mode === 'Drawer Cash') {
           state.drawerCash = Math.round(Number(state.drawerCash || 0) + delta);
@@ -3855,7 +3897,7 @@
         document.getElementById('cCost').value = c.cost;
         document.getElementById('cMode').value = c.mode || 'UPI';
         document.getElementById('cCustomerPhone').value = (state.customerPhones && state.customerPhones[c.customer]) || '';
-        document.getElementById('cVendorPhone').value = (state.vendorPhones && state.vendorPhones[c.vendor || 'Self / Direct']) || '';
+        if (document.getElementById('cVendorPhone')) document.getElementById('cVendorPhone').value = (state.vendorPhones && state.vendorPhones[c.vendor || 'Self / Direct']) || '';
         document.getElementById('cPayStatus').value = c.status === 'Partial' ? 'Partial' : (c.status === 'Pending' || c.status === 'Customer Pending') ? 'Pending' : 'Received';
         document.getElementById('cPaidAmount').value = c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? c.received : 0);
         document.getElementById('cNote').value = c.note || '';
@@ -3867,6 +3909,17 @@
         askConfirm('Delete Work Entry?', 'Kya aap yeh consultancy entry delete karna chahte hain?', () => {
           state.consultancyEntries = state.consultancyEntries.filter(x => x.id !== id);
           saveState(); renderAll(); showToast('Consultancy entry deleted', 'success');
+        });
+      };
+
+      window.__removeVendor = function (vName) {
+        if (!vName) return;
+        askConfirm('Remove Vendor?', `"${vName}" ne vendor list mathi hatavvo che?`, () => {
+          state.vendors = (state.vendors || []).filter(v => v !== vName);
+          if (state.vendorPhones) delete state.vendorPhones[vName];
+          if (state.vendorRates) delete state.vendorRates[vName];
+          saveState(); renderConsultancy();
+          showToast(`Vendor "${vName}" removed!`, 'success');
         });
       };
 
@@ -3965,11 +4018,8 @@
         } else if (l.mode === 'Drawer Cash') {
           state.drawerCash = Math.round(Number(state.drawerCash || 0) - payAmt);
         }
-        // Auto-reduce outstanding & remaining months
-        const monthlyRate = Number(l.interestRate || 0) / 12 / 100;
-        const interestPart = monthlyRate > 0 ? Number(l.outstanding || 0) * monthlyRate : 0;
-        const principalPart = Math.max(0, payAmt - interestPart);
-        l.outstanding = Math.max(0, Math.round(Number(l.outstanding || 0) - principalPart));
+        // Month-end interest is already added to outstanding, so full EMI deducts directly from outstanding
+        l.outstanding = Math.max(0, Math.round(Number(l.outstanding || 0) - payAmt));
         l.paidMonths = Math.min(Number(l.tenure || 999), Number(l.paidMonths || 0) + 1);
         l.remainingMonths = Math.max(0, Number(l.remainingMonths || 0) - 1);
         saveState(); renderAll();
@@ -4473,7 +4523,7 @@
         const val = e.target.value;
         const inp = document.getElementById('cVendor');
         if (val === '__NEW__') { inp.value = ''; inp.focus(); }
-        else if (val) { inp.value = val; document.getElementById('cVendorPhone').value = (state.vendorPhones && state.vendorPhones[val]) || ''; applyAutoVendorRate(true); }
+        else if (val) { inp.value = val; if (document.getElementById('cVendorPhone')) document.getElementById('cVendorPhone').value = (state.vendorPhones && state.vendorPhones[val]) || ''; applyAutoVendorRate(true); }
       });
 
       document.getElementById('cVendor').addEventListener('change', () => applyAutoVendorRate(true));
@@ -4544,7 +4594,7 @@
         else if (entry.paidAmount > 0 && entry.paidAmount < entry.received) entry.status = 'Partial';
         else entry.status = 'Pending';
         const cPh = document.getElementById('cCustomerPhone').value.trim();
-        const vPh = document.getElementById('cVendorPhone').value.trim();
+        const vPh = document.getElementById('cVendorPhone') ? document.getElementById('cVendorPhone').value.trim() : '';
         if (entry.customer && cPh) state.customerPhones[entry.customer] = cPh;
         if (entry.vendor && vPh) state.vendorPhones[entry.vendor] = vPh;
         if (entry.customer && !state.regularCustomers.includes(entry.customer)) {
@@ -4678,6 +4728,7 @@
       });
 
       applyPrivacyUI();
+      applyMonthlyLoanInterest();
       renderAll();
       checkPinLockOnBoot();
     })();
