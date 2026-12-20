@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v20 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v21 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -493,12 +493,24 @@
       .modal { padding: 16px 14px; max-width: calc(100vw - 16px); }
     }
 
-    /* Privacy Blur Toggle */
+    /* Privacy Blur Toggle — hides ALL dashboard & app amounts */
     body.privacy-blur .kpi-value,
+    body.privacy-blur .kpi-foot,
     body.privacy-blur .hero-value,
+    body.privacy-blur .hero-stat-val,
+    body.privacy-blur #monthlyHero strong,
+    body.privacy-blur .bal-mini-val,
     body.privacy-blur .balance-val,
     body.privacy-blur #drawerCashVal,
-    body.privacy-blur #pocketCashVal {
+    body.privacy-blur #pocketCashVal,
+    body.privacy-blur #totalExpenseLabel,
+    body.privacy-blur .cat-row-top .num,
+    body.privacy-blur .num,
+    body.privacy-blur .amt-in,
+    body.privacy-blur .amt-out,
+    body.privacy-blur .amt-cyan,
+    body.privacy-blur .amt-emi,
+    body.privacy-blur .chart-box {
       filter: blur(7px);
       user-select: none;
       transition: filter 0.2s ease;
@@ -615,7 +627,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v20</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v21</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -1911,7 +1923,19 @@
         const otherDirect = tx.filter(t => t.type === 'Other Income').reduce((s, t) => s + Number(t.amount || 0), 0);
         const consultReceived = cTx.reduce((s, c) => s + Number(c.received || 0), 0);
         const consultCost = cTx.reduce((s, c) => s + Number(c.cost || 0), 0);
-        const consultProfit = consultReceived - consultCost;
+        // Cash-basis: count ONLY consultancy profit from payments actually received from customers in this month
+        const cPaidTx = state.consultancyEntries.filter(c => {
+          const rec = Number(c.received || 0);
+          const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
+          const effDate = c.paidDate || c.date || '';
+          return paid > 0 && effDate.startsWith(ym);
+        });
+        const consultProfit = cPaidTx.reduce((s, c) => {
+          const rec = Number(c.received || 0);
+          const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
+          const cost = Number(c.cost || 0);
+          return s + Math.max(0, paid - cost);
+        }, 0);
         const other = otherDirect + consultProfit;
 
         const totalIncome = salary + other;
@@ -2167,8 +2191,16 @@
         const dayTx = state.transactions.filter(t => t.date === selectedDate);
         const dayIncDirect = dayTx.filter(t => t.type.includes('Income')).reduce((a, t) => a + Number(t.amount || 0), 0);
         const dayConsultProfit = state.consultancyEntries
-          .filter(c => c.date === selectedDate)
-          .reduce((a, c) => a + (Number(c.received || 0) - Number(c.cost || 0)), 0);
+          .filter(c => {
+            const rec = Number(c.received || 0);
+            const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
+            return paid > 0 && (c.paidDate || c.date) === selectedDate;
+          })
+          .reduce((a, c) => {
+            const rec = Number(c.received || 0);
+            const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
+            return a + Math.max(0, paid - Number(c.cost || 0));
+          }, 0);
         const dayInc = dayIncDirect + dayConsultProfit;
         const dayExp = dayTx.filter(t => t.type === 'Daily Expense' || t.type === 'Monthly Expense').reduce((a, t) => a + Number(t.amount || 0), 0);
         const dayEmi = dayTx.filter(t => t.type === 'Loan EMI').reduce((a, t) => a + Number(t.amount || 0), 0);
@@ -2855,10 +2887,16 @@
 
       // === v20 Features: Privacy Toggle, PIN Lock, 7-Day Backup Banner, Recurring Bills, 6-Month Trend ===
       const privBtn = document.getElementById('privacyToggleBtn');
+      function applyPrivacyUI() {
+        const on = Boolean(state.privacyBlur);
+        document.body.classList.toggle('privacy-blur', on);
+        if (privBtn) privBtn.textContent = on ? '👁 Show' : '👁 Hide';
+      }
       if (privBtn) {
         privBtn.addEventListener('click', () => {
-          document.body.classList.toggle('privacy-blur');
-          privBtn.textContent = document.body.classList.contains('privacy-blur') ? '👁 Show' : '👁 Hide';
+          state.privacyBlur = !state.privacyBlur;
+          saveState();
+          applyPrivacyUI();
         });
       }
 
@@ -4638,6 +4676,7 @@
         });
       });
 
+      applyPrivacyUI();
       renderAll();
       checkPinLockOnBoot();
     })();
