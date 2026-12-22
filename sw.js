@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mera-finance-tracker-v23';
+const CACHE_NAME = 'mera-finance-tracker-v24';
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener('install', (event) => {
@@ -17,11 +17,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  // Always fetch live MFAPI.in NAV & search from network
-  if (req.url.includes('api.mfapi.in')) {
-    event.respondWith(fetch(req));
-    return;
-  }
+  // Bypass Service Worker completely for cross-origin MFAPI.in requests
+  if (req.url.includes('api.mfapi.in')) return;
   // Network-first for HTML/navigation so GitHub updates load immediately, with offline cache fallback
   const isHtml = req.mode === 'navigate' || req.url.endsWith('.html') || req.url.endsWith('/');
   if (isHtml) {
