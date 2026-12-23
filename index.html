@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v24 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v26 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -627,7 +627,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v24</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v26</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -1186,6 +1186,7 @@
           <label class="form-label" for="cVendor">Work Kisko Diya (Vendor / Agent)</label>
           <select id="cVendorSelect" class="select" style="margin-bottom:6px"></select>
           <input type="text" id="cVendor" class="input" list="vendorDatalist" placeholder="Ya naya vendor naam likhein..." />
+          <input type="tel" id="cVendorPhone" class="input" placeholder="Vendor Mobile (10-digit, WhatsApp)" style="margin-top:6px" maxlength="15" />
           <datalist id="vendorDatalist"></datalist>
         </div>
         <div class="form-field">
@@ -1915,6 +1916,35 @@
         openModal('confirmModal');
       }
 
+      function getConsultPaidInfo(c) {
+        const rec = Number(c.received || 0);
+        const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
+        const cost = Number(c.cost || 0);
+        const profit = paid > 0 ? Math.max(0, paid - cost) : 0;
+        const effDate = c.paidDate || c.date || '';
+        const isFull = rec > 0 && paid >= rec;
+        return { rec, paid, cost, profit, effDate, isFull };
+      }
+
+      function getConsultPaymentDisplayRows() {
+        return state.consultancyEntries
+          .map(c => ({ c, info: getConsultPaidInfo(c) }))
+          .filter(x => x.info.paid > 0 && x.info.effDate)
+          .map(({ c, info }) => ({
+            id: c.id,
+            isConsult: true,
+            date: info.effDate,
+            type: 'Other Income',
+            category: `Consultancy: ${c.service || 'Work'}`,
+            desc: `${c.customer || 'Customer'} • ${info.isFull ? 'Full' : 'Part'} Paid ${fmtINR(info.paid)}${info.cost > 0 ? ` (Cost ${fmtINR(info.cost)})` : ''}`,
+            mode: c.mode || 'UPI',
+            amount: info.profit,
+            paidAmount: info.paid,
+            costAmount: info.cost,
+            isFull: info.isFull
+          }));
+      }
+
       function getMonthStats(ym) {
         const tx = state.transactions.filter(t => t.date && t.date.startsWith(ym));
         const cTx = state.consultancyEntries.filter(c => c.date && c.date.startsWith(ym));
@@ -2189,6 +2219,7 @@
         const ym = selectedDate.slice(0, 7);
         const s = getMonthStats(ym);
         const dayTx = state.transactions.filter(t => t.date === selectedDate);
+        const dayConsultRows = getConsultPaymentDisplayRows().filter(r => r.date === selectedDate);
         const dayIncDirect = dayTx.filter(t => t.type.includes('Income')).reduce((a, t) => a + Number(t.amount || 0), 0);
         const dayConsultProfit = state.consultancyEntries
           .filter(c => {
@@ -2221,7 +2252,7 @@
           <div class="kpi-card">
             <div class="kpi-top"><span class="kpi-label">Net Cashflow</span><span class="kpi-badge ${dayNet >= 0 ? 'badge-emerald' : 'badge-rose'}">NET</span></div>
             <div class="kpi-value" style="color:${dayNet >= 0 ? 'var(--emerald)' : 'var(--rose)'}">${fmtINR(dayNet)}</div>
-            <div class="kpi-foot">${dayTx.length} transaction(s)</div>
+            <div class="kpi-foot">${dayTx.length + dayConsultRows.length} transaction(s)</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-top"><span class="kpi-label">Daily Target Gap</span><span class="kpi-badge ${dayGap === 0 ? 'badge-emerald' : 'badge-amber'}">${dayGap === 0 ? 'MET' : 'NEED'}</span></div>
@@ -2230,33 +2261,50 @@
           </div>
         `;
 
-        document.getElementById('selectedDayCount').textContent = `${dayTx.length} items`;
-        const combinedItems = dayTx.map(t => {
-          const isIn = t.type.includes('Income');
-          return `
+        const totalDayItems = dayTx.length + dayConsultRows.length;
+        document.getElementById('selectedDayCount').textContent = `${totalDayItems} items`;
+        const combinedItems = [
+          ...dayTx.map(t => {
+            const isIn = t.type.includes('Income');
+            return `
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);gap:10px">
+                <div>
+                  <div style="font-size:13px;font-weight:600">${escHtml(t.category)} <span class="kpi-badge badge-primary" style="font-size:10px">${escHtml(t.type)}</span></div>
+                  <div style="font-size:11.5px;color:var(--text-muted)">${escHtml(t.desc || '')} • ${escHtml(t.mode)}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px">
+                  <span class="num ${isIn ? 'amt-in' : 'amt-out'}">${isIn ? '+' : '-'}${fmtINR(t.amount)}</span>
+                  <button class="btn btn-secondary btn-sm" onclick="window.__editTx('${t.id}')">Edit</button>
+                </div>
+              </div>`;
+          }),
+          ...dayConsultRows.map(r => `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);gap:10px">
               <div>
-                <div style="font-size:13px;font-weight:600">${escHtml(t.category)} <span class="kpi-badge badge-primary" style="font-size:10px">${escHtml(t.type)}</span></div>
-                <div style="font-size:11.5px;color:var(--text-muted)">${escHtml(t.desc || '')} • ${escHtml(t.mode)}</div>
+                <div style="font-size:13px;font-weight:600">${escHtml(r.category)} <span class="kpi-badge ${r.isFull ? 'badge-emerald' : 'badge-amber'}" style="font-size:10px">${r.isFull ? 'Full Paid' : 'Part Paid'}</span></div>
+                <div style="font-size:11.5px;color:var(--text-muted)">${escHtml(r.desc)} • ${escHtml(r.mode)}</div>
               </div>
               <div style="display:flex;align-items:center;gap:6px">
-                <span class="num ${isIn ? 'amt-in' : 'amt-out'}">${isIn ? '+' : '-'}${fmtINR(t.amount)}</span>
-                <button class="btn btn-secondary btn-sm" onclick="window.__editTx('${t.id}')">Edit</button>
+                <span class="num amt-in" style="text-align:right">+${fmtINR(r.amount)}${r.amount === 0 && r.paidAmount > 0 ? `<div style="font-size:10px;color:var(--text-muted)">Rec: ${fmtINR(r.paidAmount)}</div>` : ''}</span>
+                <button class="btn btn-secondary btn-sm" onclick="window.__editConsult('${r.id}')">View</button>
               </div>
-            </div>`;
-        });
+            </div>`)
+        ];
         document.getElementById('selectedDayTxList').innerHTML = combinedItems.length === 0
           ? `<div class="empty-state">Is date par koi entry nahi hai.</div>`
           : combinedItems.join('');
 
-        // Day-by-day rows
+        // Day-by-day rows (includes Consultancy cash-basis payments)
+        const allConsultRows = getConsultPaymentDisplayRows();
         const totalDays = daysInMonth(ym);
         let cumInc = 0;
         const daysData = [];
         for (let d = 1; d <= totalDays; d++) {
           const dStr = `${ym}-${String(d).padStart(2, '0')}`;
           const txs = state.transactions.filter(t => t.date === dStr);
-          const inc = txs.filter(t => t.type.includes('Income')).reduce((a, t) => a + Number(t.amount || 0), 0);
+          const incDirect = txs.filter(t => t.type.includes('Income')).reduce((a, t) => a + Number(t.amount || 0), 0);
+          const incConsult = allConsultRows.filter(r => r.date === dStr).reduce((a, r) => a + Number(r.amount || 0), 0);
+          const inc = incDirect + incConsult;
           const exp = txs.filter(t => t.type === 'Daily Expense' || t.type === 'Monthly Expense').reduce((a, t) => a + Number(t.amount || 0), 0);
           const emi = txs.filter(t => t.type === 'Loan EMI').reduce((a, t) => a + Number(t.amount || 0), 0);
           cumInc += inc;
@@ -2606,7 +2654,12 @@
         const typeF = document.getElementById('txTypeFilter').value;
         const monthF = document.getElementById('txMonthFilter').value;
 
-        const filtered = state.transactions.filter(t => {
+        const allCombined = [
+          ...state.transactions,
+          ...getConsultPaymentDisplayRows()
+        ];
+
+        const filtered = allCombined.filter(t => {
           if (monthF === 'SELECTED' && !t.date.startsWith(selectedMonth)) return false;
           if (typeF !== 'ALL' && t.type !== typeF) return false;
           if (q && !(`${t.category} ${t.desc} ${t.mode} ${t.type}`).toLowerCase().includes(q)) return false;
@@ -2621,22 +2674,27 @@
               <tbody>
                 ${filtered.map(t => {
                   const isIn = t.type.includes('Income');
-                  const badgeClass = t.type === 'Salary Income' ? 'badge-emerald'
+                  const badgeClass = t.isConsult ? (t.isFull ? 'badge-emerald' : 'badge-amber')
+                    : t.type === 'Salary Income' ? 'badge-emerald'
                     : t.type === 'Other Income' ? 'badge-primary'
                     : t.type === 'Loan EMI' ? 'badge-violet'
                     : t.type === 'Monthly Expense' ? 'badge-amber' : 'badge-rose';
+                  const badgeText = t.isConsult ? (t.isFull ? 'Consultancy (Full)' : 'Consultancy (Part)') : t.type;
+                  const amtSub = (t.isConsult && t.amount === 0 && t.paidAmount > 0)
+                    ? `<div style="font-size:10px;color:var(--text-muted)">Rec: ${fmtINR(t.paidAmount)}</div>` : '';
+                  const actions = t.isConsult
+                    ? `<button class="btn btn-secondary btn-sm" onclick="window.__editConsult('${t.id}')">View</button>`
+                    : `<button class="btn btn-secondary btn-sm" onclick="window.__editTx('${t.id}')">Edit</button>
+                       <button class="btn btn-danger-soft btn-sm" onclick="window.__deleteTx('${t.id}')">Del</button>`;
                   return `
                     <tr>
                       <td class="num" style="white-space:nowrap">${escHtml(t.date)}</td>
-                      <td><span class="kpi-badge ${badgeClass}">${escHtml(t.type)}</span></td>
+                      <td><span class="kpi-badge ${badgeClass}">${escHtml(badgeText)}</span></td>
                       <td><strong>${escHtml(t.category)}</strong></td>
                       <td>${escHtml(t.desc || '—')}</td>
                       <td>${escHtml(t.mode)}</td>
-                      <td class="text-right num ${isIn ? 'amt-in' : t.type === 'Loan EMI' ? 'amt-emi' : 'amt-out'}" style="white-space:nowrap">${isIn ? '+' : '-'}${fmtINR(t.amount)}</td>
-                      <td class="text-right" style="white-space:nowrap">
-                        <button class="btn btn-secondary btn-sm" onclick="window.__editTx('${t.id}')">Edit</button>
-                        <button class="btn btn-danger-soft btn-sm" onclick="window.__deleteTx('${t.id}')">Del</button>
-                      </td>
+                      <td class="text-right num ${isIn ? 'amt-in' : t.type === 'Loan EMI' ? 'amt-emi' : 'amt-out'}" style="white-space:nowrap">${isIn ? '+' : '-'}${fmtINR(t.amount)}${amtSub}</td>
+                      <td class="text-right" style="white-space:nowrap">${actions}</td>
                     </tr>
                   `;
                 }).join('')}
@@ -3271,7 +3329,8 @@
         document.getElementById('cDate').value = defaultDate || selectedDate;
         populateConsultServiceDropdown(state.consultancyServices[0] || 'Ration Card');
         document.getElementById('cVendor').value = state.vendors[0] || 'Self / Direct';
-        document.getElementById('cPayStatus').value = 'Settled';
+        document.getElementById('cPayStatus').value = 'Pending';
+        document.getElementById('cPaidAmount').value = '';
         applyAutoVendorRate(true);
         openModal('consultModal');
       }
@@ -4007,6 +4066,7 @@
           category: l.name,
           desc: `${l.name} Current EMI (${fmtMonthName(selectedMonth)})`,
           mode: l.mode || 'Auto-Debit',
+          bankAccountId: l.bankAccountId || '',
           amount: payAmt
         });
         // Deduct from linked Bank Account (if set)
@@ -4074,16 +4134,20 @@
 
       function exportCSV() {
         const header = ['Date', 'Type', 'Category', 'Description', 'Payment Mode', 'Amount'];
-        const rows = state.transactions.slice().sort((a, b) => a.date.localeCompare(b.date))
-          .map(t => [t.date, t.type, t.category, (t.desc || '').replace(/"/g, '""'), t.mode, t.amount].map(v => `"${v}"`).join(','));
+        const allRows = [...state.transactions, ...getConsultPaymentDisplayRows()].sort((a, b) => a.date.localeCompare(b.date));
+        const rows = allRows.map(t => [t.date, t.isConsult ? (t.isFull ? 'Consultancy (Full)' : 'Consultancy (Part)') : t.type, t.category, (t.desc || '').replace(/"/g, '""'), t.mode, t.amount].map(v => `"${v}"`).join(','));
         downloadFile([header.join(','), ...rows].join('\n'), `transactions_${getNowLocalDate()}.csv`, 'text/csv;charset=utf-8');
         showToast('Transactions CSV export ho gaya!', 'success');
       }
 
       function exportConsultCSV() {
-        const header = ['Date', 'Service', 'Customer', 'Work Kisko Diya', 'Customer se Liya', 'Samne Dena', 'Net Profit/Loss', 'Mode', 'Status', 'Note'];
+        const header = ['Date', 'Service', 'Customer', 'Work Kisko Diya', 'Customer se Liya', 'Paid Amount', 'Baki', 'Paid Date', 'Samne Dena', 'Net Profit/Loss', 'Mode', 'Status', 'Note'];
         const rows = state.consultancyEntries.slice().sort((a, b) => a.date.localeCompare(b.date))
-          .map(c => [c.date, c.service, c.customer, c.vendor || 'Self / Direct', c.received, c.cost, Number(c.received) - Number(c.cost), c.mode, c.status, (c.note || '').replace(/"/g, '""')].map(v => `"${v}"`).join(','));
+          .map(c => {
+            const info = getConsultPaidInfo(c);
+            const baki = Math.max(0, info.rec - info.paid);
+            return [c.date, c.service, c.customer, c.vendor || 'Self / Direct', info.rec, info.paid, baki, c.paidDate || '', info.cost, info.rec - info.cost, c.mode, c.status, (c.note || '').replace(/"/g, '""')].map(v => `"${v}"`).join(',');
+          });
         downloadFile([header.join(','), ...rows].join('\n'), `consultancy_hisab_${getNowLocalDate()}.csv`, 'text/csv;charset=utf-8');
         showToast('Consultancy CSV export ho gaya!', 'success');
       }
@@ -4649,9 +4713,19 @@
         }
         if (id) {
           const idx = state.consultancyEntries.findIndex(x => x.id === id);
-          if (idx >= 0) state.consultancyEntries[idx] = entry;
+          if (idx >= 0) {
+            const prev = state.consultancyEntries[idx];
+            if (prev.lastReminderDate) entry.lastReminderDate = prev.lastReminderDate;
+            if (entry.paidAmount > 0) {
+              entry.paidDate = prev.paidDate || entry.date;
+            } else {
+              entry.paidDate = '';
+            }
+            state.consultancyEntries[idx] = entry;
+          }
           showToast('Work entry updated!', 'success');
         } else {
+          if (entry.paidAmount > 0) entry.paidDate = entry.date;
           state.consultancyEntries.push(entry);
           showToast('Consultancy work saved!', 'success');
         }
@@ -4708,7 +4782,12 @@
         };
         if (id) {
           const idx = state.loans.findIndex(x => x.id === id);
-          if (idx >= 0) state.loans[idx] = loan;
+          if (idx >= 0) {
+            const prev = state.loans[idx];
+            if (prev.interestLog) loan.interestLog = prev.interestLog;
+            if (prev.lastInterestMonth) loan.lastInterestMonth = prev.lastInterestMonth;
+            state.loans[idx] = loan;
+          }
           showToast('Loan setup updated!', 'success');
         } else {
           state.loans.push(loan);
