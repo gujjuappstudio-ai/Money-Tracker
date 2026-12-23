@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v26 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v27 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -627,7 +627,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v26</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v27</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -1317,6 +1317,13 @@
           <label class="form-label" for="loanBankId">Deduct EMI From Bank Account</label>
           <select id="loanBankId" class="select"></select>
         </div>
+        <div class="form-field full">
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer">
+            <input type="checkbox" id="loanAutoEmi" checked />
+            <span><strong>Auto-EMI:</strong> Due Day par selected bank se Current EMI auto-cut ho</span>
+          </label>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:3px">Tip: Bank ka exact EMI <strong>Current EMI</strong> me daalein — Auto-EMI aur Mark Paid hamesha Current EMI hi deduct karega.</div>
+        </div>
         <div class="modal-foot form-field full" style="flex-direction:row">
           <button type="button" class="btn btn-secondary" data-close="loanModal">Cancel</button>
           <button type="submit" class="btn btn-primary">Save Loan Setup</button>
@@ -1783,7 +1790,8 @@
             currentEmi: Number(l.currentEmi ?? l.emi ?? 0),
             dueDay: Number(l.dueDay ?? 1),
             mode: l.mode || 'Auto-Debit',
-            bankAccountId: String(l.bankAccountId || '')
+            bankAccountId: String(l.bankAccountId || ''),
+            autoEmi: l.autoEmi !== undefined ? Boolean(l.autoEmi) : (String(l.mode || 'Auto-Debit') === 'Auto-Debit')
           };
         }) : [];
         s.drawerCash = Number(s.drawerCash || 0);
@@ -2769,7 +2777,7 @@
                       <td><strong>${escHtml(r.name)}</strong><div style="font-size:11px;color:var(--text-muted)">${escHtml(r.lender || r.mode)}${r.interestRate > 0 ? ` • ${r.interestRate}% p.a.` : ''}</div></td>
                       <td class="text-right num">${fmtINR(r.principal)}</td>
                       <td class="text-right num amt-out">${fmtINR(r.outstanding)}</td>
-                      <td>${r.tenure}m <span style="color:var(--text-muted);font-size:11.5px">(${r.remainingMonths} left)</span></td>
+                      <td>Paid ${r.paidMonths ?? Math.max(0, r.tenure - r.remainingMonths)}/${r.tenure} <span style="color:var(--text-muted);font-size:11.5px">(${r.remainingMonths} left)</span></td>
                       <td class="text-right num">${fmtINR(r.actualEmi)}</td>
                       <td class="text-right num amt-emi">${fmtINR(r.currentEmi)}${diff !== 0 ? `<div style="font-size:10.5px;color:${diff > 0 ? 'var(--rose)' : 'var(--emerald)'}">${diff > 0 ? '+' : ''}${fmtINR(diff)}</div>` : ''}</td>
                       <td>${r.dueDay}</td>
@@ -2905,7 +2913,7 @@
                   const isPaid = paid >= Number(l.currentEmi || 0) && Number(l.currentEmi || 0) > 0;
                   return `
                     <tr>
-                      <td><strong>${escHtml(l.name)}</strong><div style="font-size:11px;color:var(--text-muted)">${escHtml(l.lender || l.mode)}${l.interestRate > 0 ? ` • ${l.interestRate}% p.a.` : ''} • ${l.tenure}m (${l.remainingMonths} left)</div></td>
+                      <td><strong>${escHtml(l.name)}</strong>${l.autoEmi ? ` <span class="kpi-badge badge-cyan" style="font-size:9.5px">AUTO</span>` : ''}<div style="font-size:11px;color:var(--text-muted)">${escHtml(l.lender || l.mode)}${l.interestRate > 0 ? ` • ${l.interestRate}% p.a.` : ''} • Paid: ${l.paidMonths ?? Math.max(0, l.tenure - l.remainingMonths)}/${l.tenure} (${l.remainingMonths} left)</div></td>
                       <td>${bankObj ? escHtml(bankObj.name) : escHtml(l.mode || 'Auto-Debit')}<div style="font-size:11px;color:var(--text-muted)">Due: Day ${l.dueDay}</div></td>
                       <td class="text-right num amt-out">${fmtINR(l.outstanding)}<div style="font-size:11px;color:var(--text-muted)">of ${fmtINR(l.principal)}</div></td>
                       <td class="text-right num amt-emi">${fmtINR(l.currentEmi)}<div style="font-size:11px;color:var(--text-muted)">Act: ${fmtINR(l.actualEmi)}</div></td>
@@ -2955,7 +2963,57 @@
         privBtn.addEventListener('click', () => {
           state.privacyBlur = !state.privacyBlur;
           saveState();
-          applyPrivacyUI();
+          function applyAutoLoanEmis() {
+        const now = new Date();
+        const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const todayDay = now.getDate();
+        const posted = [];
+        state.loans.forEach(l => {
+          if (!l.autoEmi) return;
+          const payAmt = Number(l.currentEmi || 0);
+          if (payAmt <= 0 || Number(l.remainingMonths || 0) <= 0) return;
+          const dueDay = Math.min(Math.max(1, Number(l.dueDay || 1)), daysInMonth(ym));
+          if (todayDay < dueDay) return;
+          const alreadyPaid = state.transactions.some(t =>
+            t.type === 'Loan EMI' && t.date && t.date.startsWith(ym) &&
+            ((t.loanId && t.loanId === l.id) || t.category === l.name)
+          );
+          if (alreadyPaid) return;
+          const txDate = `${ym}-${String(dueDay).padStart(2, '0')}`;
+          const tx = {
+            id: uid('tx'),
+            date: txDate,
+            type: 'Loan EMI',
+            category: l.name,
+            desc: `${l.name} Auto-EMI (${fmtMonthName(ym)})`,
+            mode: l.mode || 'Auto-Debit',
+            bankAccountId: l.bankAccountId || '',
+            loanId: l.id,
+            autoPosted: true,
+            amount: payAmt
+          };
+          state.transactions.push(tx);
+          // Deduct from linked bank account or cash
+          const linkedBank = state.accounts.find(a => a.id === l.bankAccountId);
+          if (linkedBank) {
+            linkedBank.balance = Math.round(Number(linkedBank.balance || 0) - payAmt);
+          } else if (l.mode === 'Pocket Cash') {
+            state.pocketCash = Math.round(Number(state.pocketCash || 0) - payAmt);
+          } else if (l.mode === 'Drawer Cash') {
+            state.drawerCash = Math.round(Number(state.drawerCash || 0) - payAmt);
+          }
+          l.outstanding = Math.max(0, Math.round(Number(l.outstanding || 0) - payAmt));
+          l.paidMonths = Math.min(Number(l.tenure || 999), Number(l.paidMonths || 0) + 1);
+          l.remainingMonths = Math.max(0, Number(l.remainingMonths || 0) - 1);
+          posted.push(`${l.name} (-${fmtINR(payAmt)})`);
+        });
+        if (posted.length > 0) {
+          saveState();
+          setTimeout(() => showToast(`Auto-EMI posted: ${posted.join(', ')}`, 'success'), 500);
+        }
+      }
+
+      applyPrivacyUI();
         });
       }
 
@@ -3535,7 +3593,17 @@
       window.__deleteTx = function (id) {
         askConfirm('Delete Entry?', 'Kya aap yeh transaction delete karna chahte hain?', () => {
           const old = state.transactions.find(x => x.id === id);
-          if (old) applyCashEffect(old, -1);
+          if (old) {
+            applyCashEffect(old, -1);
+            if (old.type === 'Loan EMI') {
+              const l = state.loans.find(x => (old.loanId && x.id === old.loanId) || x.name === old.category);
+              if (l) {
+                l.outstanding = Math.round(Number(l.outstanding || 0) + Number(old.amount || 0));
+                l.paidMonths = Math.max(0, Number(l.paidMonths || 0) - 1);
+                l.remainingMonths = Math.min(Number(l.tenure || 999), Number(l.remainingMonths || 0) + 1);
+              }
+            }
+          }
           state.transactions = state.transactions.filter(x => x.id !== id);
           saveState(); renderAll(); showToast('Transaction deleted', 'success');
         });
@@ -4033,11 +4101,15 @@
         document.getElementById('prevCalcInt').textContent = fmtINR(calc.totalInterest);
 
         if (applyToFields && P > 0 && tenure > 0) {
-          document.getElementById('loanActualEmi').value = calc.emi;
+          if (!document.getElementById('loanActualEmi').value || Number(document.getElementById('loanActualEmi').value) === 0 || applyToFields === 'force') {
+            document.getElementById('loanActualEmi').value = calc.emi;
+          }
           if (!document.getElementById('loanCurrentEmi').value || Number(document.getElementById('loanCurrentEmi').value) === 0 || applyToFields === 'force') {
             document.getElementById('loanCurrentEmi').value = calc.emi;
           }
-          document.getElementById('loanOutstanding').value = calc.outstanding;
+          if (applyToFields === 'force' || !document.getElementById('loanId').value) {
+            document.getElementById('loanOutstanding').value = calc.outstanding;
+          }
           document.getElementById('loanRemainingMonths').value = calc.remainingMonths;
         }
       }
@@ -4067,6 +4139,7 @@
           desc: `${l.name} Current EMI (${fmtMonthName(selectedMonth)})`,
           mode: l.mode || 'Auto-Debit',
           bankAccountId: l.bankAccountId || '',
+          loanId: l.id,
           amount: payAmt
         });
         // Deduct from linked Bank Account (if set)
@@ -4103,6 +4176,7 @@
         document.getElementById('loanCurrentEmi').value = l.currentEmi;
         document.getElementById('loanDueDay').value = l.dueDay;
         document.getElementById('loanMode').value = l.mode || 'Auto-Debit';
+        document.getElementById('loanAutoEmi').checked = Boolean(l.autoEmi);
         populateLoanBankDropdown(l.bankAccountId || '');
         updateLoanAutoPreview(false);
         openModal('loanModal');
@@ -4754,6 +4828,7 @@
         document.getElementById('loanId').value = '';
         document.getElementById('loanRate').value = '9.0';
         document.getElementById('loanPaidMonths').value = '0';
+        document.getElementById('loanAutoEmi').checked = true;
         populateLoanBankDropdown('');
         updateLoanAutoPreview(false);
         openModal('loanModal');
@@ -4778,7 +4853,8 @@
           currentEmi: Number(document.getElementById('loanCurrentEmi').value || 0),
           dueDay: Math.min(31, Math.max(1, Number(document.getElementById('loanDueDay').value || 1))),
           mode: document.getElementById('loanMode').value,
-          bankAccountId: document.getElementById('loanBankId').value || ''
+          bankAccountId: document.getElementById('loanBankId').value || '',
+          autoEmi: Boolean(document.getElementById('loanAutoEmi').checked)
         };
         if (id) {
           const idx = state.loans.findIndex(x => x.id === id);
@@ -4793,7 +4869,7 @@
           state.loans.push(loan);
           showToast('Loan setup added!', 'success');
         }
-        saveState(); closeModal('loanModal'); renderAll();
+        saveState(); applyAutoLoanEmis(); closeModal('loanModal'); renderAll();
       });
 
       ['tSalary', 'tOther', 'tExpense', 'tMonthlyExp', 'tSavings'].forEach(id => {
@@ -4852,6 +4928,7 @@
 
       applyPrivacyUI();
       applyMonthlyLoanInterest();
+      applyAutoLoanEmis();
       renderAll();
       checkPinLockOnBoot();
     })();
