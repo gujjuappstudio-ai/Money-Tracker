@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v27 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v28 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -605,6 +605,29 @@
       .app-shell { padding: 0 !important; max-width: 100% !important; }
       .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
     }
+
+    /* Dark Mode Theme */
+    body.dark-mode {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-alt: #1b2742;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --border: #283552;
+      --primary-soft: rgba(37, 99, 235, 0.22);
+      --emerald-soft: rgba(5, 150, 105, 0.22);
+      --amber-soft: rgba(217, 119, 6, 0.22);
+      --rose-soft: rgba(225, 29, 72, 0.22);
+      --violet-soft: rgba(124, 58, 237, 0.22);
+      --cyan-soft: rgba(8, 145, 178, 0.22);
+      --shadow: 0 2px 10px rgba(0,0,0,0.35);
+      --shadow-lg: 0 12px 32px rgba(0,0,0,0.55);
+    }
+    body.dark-mode .pin-box { background: var(--surface); color: var(--text); }
+    body.dark-mode th { background: var(--surface-alt); color: #cbd5e1; }
+    body.dark-mode .notice-box { background: rgba(217,119,6,0.18); border-color: rgba(245,158,11,0.45); color: #fde68a; }
+    body.dark-mode input::placeholder { color: #64748b; }
+    .due-dot { display:inline-block; background:var(--rose); color:#fff; font-size:10px; font-weight:800; padding:1px 5px; border-radius:999px; margin-left:4px; line-height:1.3; }
   </style>
 </head>
 <body>
@@ -627,7 +650,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v27</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v28</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -635,6 +658,7 @@
       <div class="topbar-actions">
         <button class="btn btn-cyan btn-sm desktop-add-btn" id="openAddConsultTopBtn">+ Consultancy Work</button>
         <button class="btn btn-emerald btn-sm" id="pwaInstallBtn" style="display:none">📲 Install App</button>
+        <button class="btn btn-secondary btn-sm" id="darkModeToggleBtn" title="Dark / Light mode">🌙</button>
         <button class="btn btn-secondary btn-sm" id="privacyToggleBtn" title="Hide / Show balances">👁 Hide</button>
         <button class="btn btn-secondary btn-sm" id="quickExportBtn">↓ Backup JSON</button>
         <button class="btn btn-primary desktop-add-btn" id="openAddTxBtn">+ Add Entry</button>
@@ -1224,6 +1248,15 @@
           <label class="form-label" for="cPaidAmount">Customer ne Abhi Kitna Diya (₹)</label>
           <input type="number" id="cPaidAmount" class="input" min="0" step="1" placeholder="Auto (Full ya 0)" />
         </div>
+        <div class="form-field">
+          <label class="form-label" for="cWorkStatus">Work Status (Progress)</label>
+          <select id="cWorkStatus" class="select">
+            <option value="New">🆕 New</option>
+            <option value="Process">⏳ Process</option>
+            <option value="Done">✅ Done</option>
+            <option value="Delivered">📦 Delivered</option>
+          </select>
+        </div>
         <div class="form-field full">
           <label class="form-label" for="cNote">Notes (Optional)</label>
           <input type="text" id="cNote" class="input" placeholder="e.g. New card, name correction, KYC..." />
@@ -1482,16 +1515,17 @@
   <div class="modal-backdrop" id="cashTransferModal">
     <div class="modal" style="max-width:420px">
       <div class="modal-head">
-        <div class="modal-title">⇄ Cash Transfer (Pocket / Drawer)</div>
+        <div class="modal-title">⇄ Transfer (Bank ⇄ Cash ⇄ Bank)</div>
         <button class="btn btn-secondary btn-sm" data-close="cashTransferModal">✕</button>
       </div>
       <form id="cashTransferForm" class="form-grid">
-        <div class="form-field full">
-          <label class="form-label" for="ctDirection">Transfer Direction</label>
-          <select id="ctDirection" class="select" required>
-            <option value="POCKET_TO_DRAWER">👛 Pocket Cash → 🗄️ Drawer Cash</option>
-            <option value="DRAWER_TO_POCKET">🗄️ Drawer Cash → 👛 Pocket Cash</option>
-          </select>
+        <div class="form-field">
+          <label class="form-label" for="ctFrom">From Account / Cash</label>
+          <select id="ctFrom" class="select" required></select>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="ctTo">To Account / Cash</label>
+          <select id="ctTo" class="select" required></select>
         </div>
         <div class="form-field">
           <label class="form-label" for="ctDate">Date</label>
@@ -1627,6 +1661,43 @@
         <div class="modal-foot form-field full" style="flex-direction:row">
           <button type="button" class="btn btn-secondary" data-close="payVendorModal">Cancel</button>
           <button type="submit" class="btn btn-emerald" id="pvSaveBtn">Save Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- Loan Pre-Payment Modal -->
+  <div class="modal-backdrop" id="prepayLoanModal">
+    <div class="modal" style="max-width:420px">
+      <div class="modal-head">
+        <div class="modal-title">⚡ Loan Pre-Payment / Extra Pay</div>
+        <button class="btn btn-secondary btn-sm" data-close="prepayLoanModal">✕</button>
+      </div>
+      <form id="prepayLoanForm" class="form-grid">
+        <input type="hidden" id="ppLoanId" />
+        <div class="form-field full">
+          <div id="ppSummaryBox" style="background:var(--primary-soft);border:1px solid #bfdbfe;border-radius:10px;padding:10px 12px;font-size:12.5px"></div>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="ppDate">Payment Date</label>
+          <input type="date" id="ppDate" class="input" required />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="ppAmount">Extra Amount (₹)</label>
+          <input type="number" id="ppAmount" class="input" min="1" step="1" placeholder="e.g. 25000" required />
+        </div>
+        <div class="form-field full">
+          <label class="form-label" for="ppSource">Kis Account / Cash se Diya?</label>
+          <select id="ppSource" class="select"></select>
+        </div>
+        <div class="form-field full">
+          <label class="form-label" for="ppNote">Note (Optional)</label>
+          <input type="text" id="ppNote" class="input" placeholder="e.g. Part pre-payment to reduce principal" />
+        </div>
+        <div class="modal-foot form-field full" style="flex-direction:row">
+          <button type="button" class="btn btn-secondary" data-close="prepayLoanModal">Cancel</button>
+          <button type="submit" class="btn btn-emerald">Pay Extra Now</button>
         </div>
       </form>
     </div>
@@ -1935,22 +2006,58 @@
       }
 
       function getConsultPaymentDisplayRows() {
-        return state.consultancyEntries
-          .map(c => ({ c, info: getConsultPaidInfo(c) }))
-          .filter(x => x.info.paid > 0 && x.info.effDate)
-          .map(({ c, info }) => ({
-            id: c.id,
-            isConsult: true,
-            date: info.effDate,
-            type: 'Other Income',
-            category: `Consultancy: ${c.service || 'Work'}`,
-            desc: `${c.customer || 'Customer'} • ${info.isFull ? 'Full' : 'Part'} Paid ${fmtINR(info.paid)}${info.cost > 0 ? ` (Cost ${fmtINR(info.cost)})` : ''}`,
-            mode: c.mode || 'UPI',
-            amount: info.profit,
-            paidAmount: info.paid,
-            costAmount: info.cost,
-            isFull: info.isFull
-          }));
+        const rows = [];
+        state.consultancyEntries.forEach(c => {
+          const rec = Number(c.received || 0);
+          const cost = Number(c.cost || 0);
+          const hist = Array.isArray(c.paymentHistory) && c.paymentHistory.length > 0 ? c.paymentHistory : null;
+          if (hist) {
+            let cumPaid = 0;
+            let cumProfit = 0;
+            const sorted = hist.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+            sorted.forEach((p, idx) => {
+              const pAmt = Number(p.amount || 0);
+              if (pAmt <= 0) return;
+              cumPaid += pAmt;
+              const newTotalProfit = Math.max(0, cumPaid - cost);
+              const sliceProfit = Math.max(0, newTotalProfit - cumProfit);
+              cumProfit = newTotalProfit;
+              const isFullNow = rec > 0 && cumPaid >= rec;
+              rows.push({
+                id: c.id,
+                payId: p.id || `${c.id}_p${idx}`,
+                isConsult: true,
+                date: p.date || c.paidDate || c.date || '',
+                type: 'Other Income',
+                category: `Consultancy: ${c.service || 'Work'}`,
+                desc: `${c.customer || 'Customer'} • ${isFullNow ? 'Full' : `Part #${idx + 1}`} Paid ${fmtINR(pAmt)}${cost > 0 ? ` (Cost ${fmtINR(cost)})` : ''}`,
+                mode: p.mode || c.mode || 'UPI',
+                amount: sliceProfit,
+                paidAmount: pAmt,
+                costAmount: cost,
+                isFull: isFullNow
+              });
+            });
+          } else {
+            const info = getConsultPaidInfo(c);
+            if (info.paid > 0 && info.effDate) {
+              rows.push({
+                id: c.id,
+                isConsult: true,
+                date: info.effDate,
+                type: 'Other Income',
+                category: `Consultancy: ${c.service || 'Work'}`,
+                desc: `${c.customer || 'Customer'} • ${info.isFull ? 'Full' : 'Part'} Paid ${fmtINR(info.paid)}${info.cost > 0 ? ` (Cost ${fmtINR(info.cost)})` : ''}`,
+                mode: c.mode || 'UPI',
+                amount: info.profit,
+                paidAmount: info.paid,
+                costAmount: info.cost,
+                isFull: info.isFull
+              });
+            }
+          }
+        });
+        return rows;
       }
 
       function getMonthStats(ym) {
@@ -1961,19 +2068,10 @@
         const otherDirect = tx.filter(t => t.type === 'Other Income').reduce((s, t) => s + Number(t.amount || 0), 0);
         const consultReceived = cTx.reduce((s, c) => s + Number(c.received || 0), 0);
         const consultCost = cTx.reduce((s, c) => s + Number(c.cost || 0), 0);
-        // Cash-basis: count ONLY consultancy profit from payments actually received from customers in this month
-        const cPaidTx = state.consultancyEntries.filter(c => {
-          const rec = Number(c.received || 0);
-          const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
-          const effDate = c.paidDate || c.date || '';
-          return paid > 0 && effDate.startsWith(ym);
-        });
-        const consultProfit = cPaidTx.reduce((s, c) => {
-          const rec = Number(c.received || 0);
-          const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
-          const cost = Number(c.cost || 0);
-          return s + Math.max(0, paid - cost);
-        }, 0);
+        // Cash-basis: count ONLY consultancy profit from payments actually received in this month (installment-aware)
+        const consultProfit = getConsultPaymentDisplayRows()
+          .filter(r => r.date && r.date.startsWith(ym))
+          .reduce((s, r) => s + Number(r.amount || 0), 0);
         const other = otherDirect + consultProfit;
 
         const totalIncome = salary + other;
@@ -2229,17 +2327,7 @@
         const dayTx = state.transactions.filter(t => t.date === selectedDate);
         const dayConsultRows = getConsultPaymentDisplayRows().filter(r => r.date === selectedDate);
         const dayIncDirect = dayTx.filter(t => t.type.includes('Income')).reduce((a, t) => a + Number(t.amount || 0), 0);
-        const dayConsultProfit = state.consultancyEntries
-          .filter(c => {
-            const rec = Number(c.received || 0);
-            const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
-            return paid > 0 && (c.paidDate || c.date) === selectedDate;
-          })
-          .reduce((a, c) => {
-            const rec = Number(c.received || 0);
-            const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
-            return a + Math.max(0, paid - Number(c.cost || 0));
-          }, 0);
+        const dayConsultProfit = dayConsultRows.reduce((a, r) => a + Number(r.amount || 0), 0);
         const dayInc = dayIncDirect + dayConsultProfit;
         const dayExp = dayTx.filter(t => t.type === 'Daily Expense' || t.type === 'Monthly Expense').reduce((a, t) => a + Number(t.amount || 0), 0);
         const dayEmi = dayTx.filter(t => t.type === 'Loan EMI').reduce((a, t) => a + Number(t.amount || 0), 0);
@@ -2635,7 +2723,7 @@
                   return `
                     <tr>
                       <td class="num" style="white-space:nowrap">${escHtml(c.date)}</td>
-                      <td><span class="kpi-badge badge-cyan">${escHtml(c.service)}</span></td>
+                      <td><span class="kpi-badge badge-cyan">${escHtml(c.service)}</span><div style="margin-top:3px"><button type="button" class="kpi-badge ${c.workStatus === 'Delivered' ? 'badge-emerald' : c.workStatus === 'Done' ? 'badge-primary' : c.workStatus === 'Process' ? 'badge-amber' : 'badge-violet'}" style="font-size:10px;border:none;cursor:pointer" title="Tap to change work status" onclick="window.__cycleWorkStatus('${c.id}')">${escHtml(c.workStatus || 'New')} ↻</button></div></td>
                       <td><strong>${escHtml(c.customer)}</strong>${cPh ? `<div style="font-size:10.5px;color:var(--text-muted)">📱 ${escHtml(cPh)}</div>` : ''}<div style="font-size:11px;color:var(--text-muted)">${escHtml(c.note || c.mode)}${c.paidDate ? ` • Paid: ${escHtml(c.paidDate)}` : ''}</div></td>
                       <td>${escHtml(c.vendor || 'Self / Direct')}${vPh ? `<div style="font-size:10.5px;color:var(--text-muted)">📱 ${escHtml(vPh)}</div>` : ''}</td>
                       <td class="text-right num">${fmtINR(recAmt)}</td>
@@ -2784,6 +2872,7 @@
                       <td><span class="kpi-badge ${r.isPaid ? 'badge-emerald' : 'badge-amber'}">${r.isPaid ? 'Paid' : 'Pending'}</span></td>
                       <td class="text-right" style="white-space:nowrap">
                         ${!r.isPaid ? `<button class="btn btn-emerald btn-sm" onclick="window.__payLoan('${r.id}')">Mark Paid</button>` : ''}
+                        <button class="btn btn-cyan btn-sm" title="Extra Pre-Payment" onclick="window.__openPrepayLoan('${r.id}')">Prepay</button>
                         <button class="btn btn-secondary btn-sm" onclick="window.__editLoan('${r.id}')">Edit</button>
                         <button class="btn btn-danger-soft btn-sm" onclick="window.__deleteLoan('${r.id}')">Del</button>
                       </td>
@@ -2834,7 +2923,7 @@
                 ${ctRows.map(ct => `
                   <tr>
                     <td class="num" style="white-space:nowrap">${escHtml(ct.date)}</td>
-                    <td><strong>${ct.direction === 'POCKET_TO_DRAWER' ? 'Pocket → Drawer' : 'Drawer → Pocket'}</strong><div style="font-size:11px;color:var(--text-muted)">${escHtml(ct.note || '')}</div></td>
+                    <td><strong>${escHtml(ct.label || (ct.direction === 'POCKET_TO_DRAWER' ? 'Pocket → Drawer' : 'Drawer → Pocket'))}</strong><div style="font-size:11px;color:var(--text-muted)">${escHtml(ct.note || '')}</div></td>
                     <td class="text-right num amt-in">${fmtINR(ct.amount)}</td>
                     <td class="text-right"><button type="button" class="btn btn-danger-soft btn-sm" onclick="window.__deleteCashTransfer('${ct.id}')">×</button></td>
                   </tr>
@@ -2920,6 +3009,7 @@
                       <td><span class="kpi-badge ${isPaid ? 'badge-emerald' : 'badge-amber'}">${isPaid ? 'Paid' : 'Pending'}</span></td>
                       <td class="text-right" style="white-space:nowrap">
                         ${!isPaid ? `<button class="btn btn-emerald btn-sm" onclick="window.__payLoan('${l.id}')">Mark Paid</button>` : ''}
+                        <button class="btn btn-cyan btn-sm" title="Extra Pre-Payment" onclick="window.__openPrepayLoan('${l.id}')">Prepay</button>
                         <button class="btn btn-secondary btn-sm" onclick="window.__editLoan('${l.id}')">Edit</button>
                         <button class="btn btn-danger-soft btn-sm" onclick="window.__deleteLoan('${l.id}')">Del</button>
                       </td>
@@ -2963,7 +3053,103 @@
         privBtn.addEventListener('click', () => {
           state.privacyBlur = !state.privacyBlur;
           saveState();
-          function applyAutoLoanEmis() {
+          function applyDarkModeUI() {
+        const on = Boolean(state.darkMode);
+        document.body.classList.toggle('dark-mode', on);
+        const btn = document.getElementById('darkModeToggleBtn');
+        if (btn) btn.textContent = on ? '☀️' : '🌙';
+      }
+      const dmBtn = document.getElementById('darkModeToggleBtn');
+      if (dmBtn) {
+        dmBtn.addEventListener('click', () => {
+          state.darkMode = !state.darkMode;
+          saveState();
+          applyDarkModeUI();
+        });
+      }
+
+      window.__cycleWorkStatus = function (id) {
+        const c = state.consultancyEntries.find(x => x.id === id);
+        if (!c) return;
+        const order = ['New', 'Process', 'Done', 'Delivered'];
+        const nextIdx = (order.indexOf(c.workStatus || 'New') + 1) % order.length;
+        c.workStatus = order[nextIdx];
+        saveState();
+        renderConsultancy();
+        showToast(`${c.customer}: ${c.workStatus}`, 'success');
+      };
+
+      window.__openPrepayLoan = function (loanId) {
+        const l = state.loans.find(x => x.id === loanId);
+        if (!l) return;
+        document.getElementById('ppLoanId').value = l.id;
+        document.getElementById('ppSummaryBox').innerHTML = `<strong>${escHtml(l.name)}</strong> • Current Outstanding: <strong style="color:var(--rose)">${fmtINR(l.outstanding)}</strong>`;
+        document.getElementById('ppDate').value = getNowLocalDate();
+        document.getElementById('ppAmount').value = '';
+        document.getElementById('ppNote').value = '';
+        const opts = [
+          ...state.accounts.map(a => `<option value="ACC:${escHtml(a.id)}">🏦 ${escHtml(a.name)} (${fmtINR(a.balance || 0)})</option>`),
+          `<option value="POCKET_CASH">👛 Pocket Cash (${fmtINR(state.pocketCash || 0)})</option>`,
+          `<option value="DRAWER_CASH">🗄️ Drawer Cash (${fmtINR(state.drawerCash || 0)})</option>`,
+          `<option value="RECORD_ONLY">Record Only (Balance change na ho)</option>`
+        ];
+        document.getElementById('ppSource').innerHTML = opts.join('');
+        if (l.bankAccountId) document.getElementById('ppSource').value = `ACC:${l.bankAccountId}`;
+        openModal('prepayLoanModal');
+      };
+
+      document.getElementById('prepayLoanForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const loanId = document.getElementById('ppLoanId').value;
+        const l = state.loans.find(x => x.id === loanId);
+        if (!l) return;
+        const amt = Math.round(Number(document.getElementById('ppAmount').value || 0));
+        const date = document.getElementById('ppDate').value || getNowLocalDate();
+        const src = document.getElementById('ppSource').value || 'RECORD_ONLY';
+        const note = document.getElementById('ppNote').value.trim();
+        if (amt <= 0) return;
+        if (src !== 'RECORD_ONLY') adjustEndpoint(src, -amt);
+        l.outstanding = Math.max(0, Math.round(Number(l.outstanding || 0) - amt));
+        const bankAccountId = src.startsWith('ACC:') ? src.slice(4) : '';
+        const mode = src === 'POCKET_CASH' ? 'Pocket Cash' : src === 'DRAWER_CASH' ? 'Drawer Cash' : 'Bank Transfer';
+        state.transactions.push({
+          id: uid('tx'),
+          date,
+          type: 'Loan EMI',
+          category: l.name,
+          desc: note ? `${l.name} Pre-Pay: ${note}` : `${l.name} Extra Pre-Payment`,
+          mode,
+          bankAccountId,
+          loanId: l.id,
+          isPrepay: true,
+          amount: amt
+        });
+        saveState(); closeModal('prepayLoanModal'); renderAll();
+        showToast(`${l.name} Pre-Pay ${fmtINR(amt)} done! New Outst.: ${fmtINR(l.outstanding)}`, 'success');
+      });
+
+      function updateSipDueBadge() {
+        const now = new Date();
+        const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const dueCount = state.investments.filter(iv =>
+          Number(iv.sip || 0) > 0 &&
+          now.getDate() >= Number(iv.sipDay || 5) &&
+          !state.sipPayments.some(p => p.invId === iv.id && p.month === curYm)
+        ).length;
+        const navBtn = document.querySelector('.nav-btn[data-view="wealth"]');
+        if (navBtn) {
+          navBtn.innerHTML = dueCount > 0 ? `💰 Accounts &amp; Inv <span class="due-dot">${dueCount}</span>` : `💰 Accounts &amp; Inv`;
+        }
+      }
+
+      const _origRenderAll = renderAll;
+      renderAll = function () {
+        _origRenderAll();
+        updateSipDueBadge();
+      };
+
+      applyDarkModeUI();
+      function applyAutoLoanEmis() {
         const now = new Date();
         const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
         const todayDay = now.getDate();
@@ -3389,6 +3575,7 @@
         document.getElementById('cVendor').value = state.vendors[0] || 'Self / Direct';
         document.getElementById('cPayStatus').value = 'Pending';
         document.getElementById('cPaidAmount').value = '';
+        if (document.getElementById('cWorkStatus')) document.getElementById('cWorkStatus').value = 'New';
         applyAutoVendorRate(true);
         openModal('consultModal');
       }
@@ -3599,8 +3786,10 @@
               const l = state.loans.find(x => (old.loanId && x.id === old.loanId) || x.name === old.category);
               if (l) {
                 l.outstanding = Math.round(Number(l.outstanding || 0) + Number(old.amount || 0));
-                l.paidMonths = Math.max(0, Number(l.paidMonths || 0) - 1);
-                l.remainingMonths = Math.min(Number(l.tenure || 999), Number(l.remainingMonths || 0) + 1);
+                if (!old.isPrepay) {
+                  l.paidMonths = Math.max(0, Number(l.paidMonths || 0) - 1);
+                  l.remainingMonths = Math.min(Number(l.tenure || 999), Number(l.remainingMonths || 0) + 1);
+                }
               }
             }
           }
@@ -3614,7 +3803,10 @@
           const ct = state.cashTransfers.find(x => x.id === id);
           if (ct) {
             const amt = Number(ct.amount || 0);
-            if (ct.direction === 'POCKET_TO_DRAWER') {
+            if (ct.from && ct.to) {
+              adjustEndpoint(ct.from, amt);
+              adjustEndpoint(ct.to, -amt);
+            } else if (ct.direction === 'POCKET_TO_DRAWER') {
               state.pocketCash = Number(state.pocketCash || 0) + amt;
               state.drawerCash = Number(state.drawerCash || 0) - amt;
             } else {
@@ -3844,11 +4036,16 @@
         if (phone && c.customer) state.customerPhones[c.customer] = phone;
         const rec = Number(c.received || 0);
         const prevPaid = Number(c.paidAmount !== undefined ? c.paidAmount : 0);
+        const actualAdd = Math.min(Math.max(0, rec - prevPaid), amt);
+        if (!Array.isArray(c.paymentHistory)) {
+          c.paymentHistory = prevPaid > 0 ? [{ id: uid('cp'), date: c.paidDate || c.date || date, amount: prevPaid, mode: c.mode || 'UPI', dest: 'RECORD_ONLY' }] : [];
+        }
+        const dest = document.getElementById('cpDest') ? document.getElementById('cpDest').value : 'RECORD_ONLY';
+        c.paymentHistory.push({ id: uid('cp'), date, amount: actualAdd > 0 ? actualAdd : amt, mode, dest });
         c.paidAmount = Math.min(rec, prevPaid + amt);
         c.mode = mode;
         c.paidDate = date;
         c.status = c.paidAmount >= rec ? 'Received' : 'Partial';
-        const dest = document.getElementById('cpDest') ? document.getElementById('cpDest').value : 'RECORD_ONLY';
         if (dest === 'POCKET_CASH') state.pocketCash = Math.round(Number(state.pocketCash || 0) + amt);
         else if (dest === 'DRAWER_CASH') state.drawerCash = Math.round(Number(state.drawerCash || 0) + amt);
         else if (dest && dest.startsWith('ACC:')) {
@@ -4027,6 +4224,7 @@
         if (document.getElementById('cVendorPhone')) document.getElementById('cVendorPhone').value = (state.vendorPhones && state.vendorPhones[c.vendor || 'Self / Direct']) || '';
         document.getElementById('cPayStatus').value = c.status === 'Partial' ? 'Partial' : (c.status === 'Pending' || c.status === 'Customer Pending') ? 'Pending' : 'Received';
         document.getElementById('cPaidAmount').value = c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? c.received : 0);
+        if (document.getElementById('cWorkStatus')) document.getElementById('cWorkStatus').value = c.workStatus || 'New';
         document.getElementById('cNote').value = c.note || '';
         updateConsultProfitPreview();
         openModal('consultModal');
@@ -4258,10 +4456,30 @@
       document.getElementById('qAddConsult').addEventListener('click', () => openAddConsultModal());
       document.getElementById('qAddEmi').addEventListener('click', () => openAddTxModal(null, 'Loan EMI'));
 
+      function getTransferEndpointOptions() {
+        return [
+          { val: 'POCKET_CASH', label: `👛 Pocket Cash (${fmtINR(state.pocketCash || 0)})`, short: 'Pocket' },
+          { val: 'DRAWER_CASH', label: `🗄️ Drawer Cash (${fmtINR(state.drawerCash || 0)})`, short: 'Drawer' },
+          ...state.accounts.map(a => ({ val: `ACC:${a.id}`, label: `🏦 ${a.name} (${fmtINR(a.balance || 0)})`, short: a.name }))
+        ];
+      }
+      function adjustEndpoint(code, delta) {
+        if (code === 'POCKET_CASH') state.pocketCash = Math.round(Number(state.pocketCash || 0) + delta);
+        else if (code === 'DRAWER_CASH') state.drawerCash = Math.round(Number(state.drawerCash || 0) + delta);
+        else if (code && code.startsWith('ACC:')) {
+          const acc = state.accounts.find(a => a.id === code.slice(4));
+          if (acc) acc.balance = Math.round(Number(acc.balance || 0) + delta);
+        }
+      }
       function openCashTransferModal() {
         document.getElementById('cashTransferForm').reset();
         document.getElementById('ctDate').value = selectedDate || TODAY_DEFAULT;
-        document.getElementById('ctDirection').value = 'POCKET_TO_DRAWER';
+        const opts = getTransferEndpointOptions();
+        const optHtml = opts.map(o => `<option value="${escHtml(o.val)}">${escHtml(o.label)}</option>`).join('');
+        document.getElementById('ctFrom').innerHTML = optHtml;
+        document.getElementById('ctTo').innerHTML = optHtml;
+        document.getElementById('ctFrom').value = state.accounts[0] ? `ACC:${state.accounts[0].id}` : 'POCKET_CASH';
+        document.getElementById('ctTo').value = 'POCKET_CASH';
         openModal('cashTransferModal');
       }
       document.getElementById('openCashTransferBtn').addEventListener('click', openCashTransferModal);
@@ -4269,26 +4487,26 @@
 
       document.getElementById('cashTransferForm').addEventListener('submit', (e) => {
         e.preventDefault();
-        const dir = document.getElementById('ctDirection').value;
-        const amt = Number(document.getElementById('ctAmount').value || 0);
+        const from = document.getElementById('ctFrom').value;
+        const to = document.getElementById('ctTo').value;
+        const amt = Math.round(Number(document.getElementById('ctAmount').value || 0));
         if (!(amt > 0)) return;
+        if (from === to) { showToast('From aur To alag select karein!', 'error'); return; }
+        const opts = getTransferEndpointOptions();
+        const fLbl = (opts.find(o => o.val === from) || {}).short || from;
+        const tLbl = (opts.find(o => o.val === to) || {}).short || to;
+        adjustEndpoint(from, -amt);
+        adjustEndpoint(to, amt);
         const ct = {
           id: uid('ct'),
           date: document.getElementById('ctDate').value || TODAY_DEFAULT,
-          direction: dir,
+          from, to, label: `${fLbl} → ${tLbl}`,
           amount: amt,
           note: document.getElementById('ctNote').value.trim()
         };
-        if (dir === 'POCKET_TO_DRAWER') {
-          state.pocketCash = Number(state.pocketCash || 0) - amt;
-          state.drawerCash = Number(state.drawerCash || 0) + amt;
-        } else {
-          state.drawerCash = Number(state.drawerCash || 0) - amt;
-          state.pocketCash = Number(state.pocketCash || 0) + amt;
-        }
         state.cashTransfers.push(ct);
         saveState(); closeModal('cashTransferModal'); renderAll();
-        showToast(`${fmtINR(amt)} transferred (${dir === 'POCKET_TO_DRAWER' ? 'Pocket → Drawer' : 'Drawer → Pocket'})!`, 'success');
+        showToast(`${fmtINR(amt)} transferred (${fLbl} → ${tLbl})!`, 'success');
       });
 
       document.getElementById('editDrawerCashBtn').addEventListener('click', () => {
@@ -4761,6 +4979,7 @@
           received: Number(document.getElementById('cReceived').value || 0),
           cost: Number(document.getElementById('cCost').value || 0),
           mode: document.getElementById('cMode').value,
+          workStatus: document.getElementById('cWorkStatus') ? document.getElementById('cWorkStatus').value : 'New',
           status: document.getElementById('cPayStatus').value,
           paidAmount: (() => {
             const rec = Number(document.getElementById('cReceived').value || 0);
@@ -4790,6 +5009,9 @@
           if (idx >= 0) {
             const prev = state.consultancyEntries[idx];
             if (prev.lastReminderDate) entry.lastReminderDate = prev.lastReminderDate;
+            if (Array.isArray(prev.paymentHistory) && prev.paymentHistory.length > 0 && entry.paidAmount === Number(prev.paidAmount || 0)) {
+              entry.paymentHistory = prev.paymentHistory;
+            }
             if (entry.paidAmount > 0) {
               entry.paidDate = prev.paidDate || entry.date;
             } else {
