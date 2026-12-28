@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v30 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v31 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -656,6 +656,15 @@
       display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap;
       margin-bottom: 8px;
     }
+    .kpi-card.kpi-clickable { cursor: pointer; transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease; }
+    .kpi-card.kpi-clickable:hover { border-color: var(--primary); box-shadow: 0 4px 14px rgba(37,99,235,0.12); transform: translateY(-1px); }
+    .kpi-card.kpi-clickable:active { transform: translateY(0); }
+    .kpi-hisab-hint { font-size: 10.5px; font-weight: 600; color: var(--primary); float: right; }
+    .settle-only-box {
+      background: rgba(100,116,139,0.08); border: 1px dashed var(--border); border-radius: 10px;
+      padding: 9px 11px; font-size: 12px; display: flex; align-items: flex-start; gap: 8px; cursor: pointer;
+    }
+    .settle-only-box input { margin-top: 2px; transform: scale(1.15); }
     .badge-both {
       background: rgba(124, 58, 237, 0.14); color: #6d28d9; border: 1px solid rgba(124, 58, 237, 0.28);
     }
@@ -685,7 +694,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v30</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v31</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -1638,6 +1647,12 @@
             <span>Save ke baad WhatsApp message open karein</span>
           </label>
         </div>
+        <div class="form-field full">
+          <label class="settle-only-box" for="cpSettleOnly">
+            <input type="checkbox" id="cpSettleOnly" />
+            <span><strong>Settle Only (Kyay Add Na Thay)</strong><br><span style="color:var(--text-muted);font-size:11px">Bank, Cash, Transactions, ke Income ma ₹0 effect. Khali Customer ni Baki settle thase.</span></span>
+          </label>
+        </div>
         <div class="modal-foot form-field full" style="flex-direction:row">
           <button type="button" class="btn btn-secondary" data-close="custPayModal">Cancel</button>
           <button type="submit" class="btn btn-emerald">Save Payment</button>
@@ -1684,6 +1699,12 @@
           <label class="form-label" for="pvNote">Note (Optional)</label>
           <input type="text" id="pvNote" class="input" placeholder="e.g. UPI Ref, GPay, Cash..." />
         </div>
+        <div class="form-field full">
+          <label class="settle-only-box" for="pvSettleOnly">
+            <input type="checkbox" id="pvSettleOnly" />
+            <span><strong>Settle Only (Kyay Add Na Thay)</strong><br><span style="color:var(--text-muted);font-size:11px">Bank, Cash, ke Expense ma ₹0 effect. Khali Vendor ni Baki settle thase.</span></span>
+          </label>
+        </div>
         <div class="modal-foot form-field full" style="flex-direction:row">
           <button type="button" class="btn btn-secondary" data-close="payVendorModal">Cancel</button>
           <button type="submit" class="btn btn-emerald" id="pvSaveBtn">Save Payment</button>
@@ -1694,6 +1715,20 @@
 
 
   <!-- Loan Pre-Payment Modal -->
+  <div class="modal-backdrop" id="kpiBreakdownModal">
+    <div class="modal" style="max-width:680px">
+      <div class="modal-head">
+        <h3 id="kbTitle">Hisab Breakdown</h3>
+        <button class="btn btn-secondary btn-sm" data-close="kpiBreakdownModal">✕</button>
+      </div>
+      <div id="kbSummary" style="background:var(--primary-soft);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:12.5px;margin-bottom:10px;line-height:1.5"></div>
+      <div id="kbBody" class="table-wrap" style="max-height:58vh;overflow-y:auto"></div>
+      <div class="modal-foot" style="justify-content:flex-end">
+        <button type="button" class="btn btn-secondary" data-close="kpiBreakdownModal">Close</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="contraSettleModal">
     <div class="modal" style="max-width:460px">
       <div class="modal-head">
@@ -2077,6 +2112,7 @@
             sorted.forEach((p, idx) => {
               const pAmt = Number(p.amount || 0);
               if (pAmt <= 0) return;
+              if (p.skipTx || p.isContra || p.mode === 'Settle Only' || p.mode === 'Mutual Adjust') return;
               cumPaid += pAmt;
               const newTotalProfit = Math.max(0, cumPaid - cost);
               const sliceProfit = Math.max(0, newTotalProfit - cumProfit);
@@ -2533,26 +2569,27 @@
         const pendingCount = custPendingRows.length;
         const pendingAmt = custPendingRows.reduce((a, c) => a + Math.max(0, Number(c.received || 0) - Number(c.paidAmount || 0)), 0);
 
+        window.__lastConsultFiltered = filtered;
         document.getElementById('consultKpis').innerHTML = `
-          <div class="kpi-card">
+          <div class="kpi-card kpi-clickable" onclick="window.__openConsultBreakdown('total')" title="Click to see hisab">
             <div class="kpi-top"><span class="kpi-label">Customer se Liya</span><span class="kpi-badge badge-primary">TOTAL</span></div>
             <div class="kpi-value">${fmtINR(totalRec)}</div>
-            <div class="kpi-foot">${filtered.length} work entries</div>
+            <div class="kpi-foot">${filtered.length} work entries <span class="kpi-hisab-hint">Hisab ▸</span></div>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card kpi-clickable" onclick="window.__openConsultBreakdown('cost')" title="Click to see hisab">
             <div class="kpi-top"><span class="kpi-label">Samne Diya / Dena</span><span class="kpi-badge badge-rose">COST</span></div>
             <div class="kpi-value amt-out">${fmtINR(totalCost)}</div>
-            <div class="kpi-foot">Vendor / govt fee / expense</div>
+            <div class="kpi-foot">Vendor / govt fee / expense <span class="kpi-hisab-hint">Hisab ▸</span></div>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card kpi-clickable" onclick="window.__openConsultBreakdown('profit')" title="Click to see hisab">
             <div class="kpi-top"><span class="kpi-label">Net Profit / Loss</span><span class="kpi-badge ${netPL >= 0 ? 'badge-emerald' : 'badge-rose'}">${netPL >= 0 ? 'PROFIT' : 'LOSS'}</span></div>
             <div class="kpi-value ${netPL >= 0 ? 'amt-in' : 'amt-out'}">${netPL >= 0 ? '+' : ''}${fmtINR(netPL)}</div>
-            <div class="kpi-foot">Margin: ${totalRec > 0 ? ((netPL / totalRec) * 100).toFixed(1) : '0.0'}%</div>
+            <div class="kpi-foot">Margin: ${totalRec > 0 ? ((netPL / totalRec) * 100).toFixed(1) : '0.0'}% <span class="kpi-hisab-hint">Hisab ▸</span></div>
           </div>
-          <div class="kpi-card">
+          <div class="kpi-card kpi-clickable" onclick="window.__openConsultBreakdown('baki')" title="Click to see hisab">
             <div class="kpi-top"><span class="kpi-label">Customer Baki</span><span class="kpi-badge ${pendingCount > 0 ? 'badge-rose' : 'badge-emerald'}">${pendingCount}</span></div>
             <div class="kpi-value" style="color:${pendingAmt > 0 ? 'var(--rose)' : 'var(--emerald)'}">${fmtINR(pendingAmt)}</div>
-            <div class="kpi-foot">${pendingCount === 0 ? 'Sab customer payment aa gaya' : `${pendingCount} entry baki hai`}</div>
+            <div class="kpi-foot">${pendingCount === 0 ? 'Sab customer payment aa gaya' : `${pendingCount} entry baki hai`} <span class="kpi-hisab-hint">Hisab ▸</span></div>
           </div>
         `;
 
@@ -2697,6 +2734,7 @@
                       ` : ''}
                       <div class="cust-acc-actions-bar">
                         <button type="button" class="btn ${v.bakiToVendor > 0 ? 'btn-emerald' : 'btn-secondary'} btn-sm" onclick="window.__openPayVendor('${safeVName}')">₹ Pay Vendor</button>
+                        ${v.bakiToVendor > 0 ? `<button type="button" class="btn btn-secondary btn-sm" title="Settle Vendor Baki without deducting Cash/Bank/Expense" onclick="window.__quickSettleVendor('${safeVName}')">✓ Settle</button>` : ''}
                         <button type="button" class="btn btn-secondary btn-sm" onclick="window.__printVendorStatement('${safeVName}')">📄 Statement</button>
                         <button type="button" class="btn btn-danger-soft btn-sm" title="Remove Vendor" onclick="window.__removeVendor('${safeVName}')">Del Vendor</button>
                       </div>
@@ -2946,7 +2984,8 @@
                                 <td class="text-right num ${p >= 0 ? 'amt-in' : 'amt-out'}" style="white-space:nowrap">${p >= 0 ? '+' : ''}${fmtINR(p)}</td>
                                 <td><span class="kpi-badge ${stClass}" style="white-space:nowrap">${stText}</span></td>
                                 <td class="text-right" style="white-space:nowrap">
-                                  ${!isPaid ? `<button class="btn btn-emerald btn-sm" title="Full ya part payment receive karein" onclick="window.__openCustPay('${c.id}')">₹ Pay</button>` : ''}
+                                  ${!isPaid ? `<button class="btn btn-emerald btn-sm" title="Full ya part payment receive karein" onclick="window.__openCustPay('${c.id}')">₹ Pay</button>
+                                  <button class="btn btn-secondary btn-sm" title="Settle Baki without adding to Cash/Bank/Income" onclick="window.__quickSettleConsult('${c.id}')">✓ Settle</button>` : ''}
                                   <button class="btn btn-secondary btn-sm" title="WhatsApp receipt / reminder bhejein" onclick="window.__sendCustWa('${c.id}')">💬</button>
                                   <button class="btn btn-secondary btn-sm" onclick="window.__editConsult('${c.id}')">Edit</button>
                                   <button class="btn btn-danger-soft btn-sm" onclick="window.__deleteConsult('${c.id}')">Del</button>
@@ -4093,6 +4132,7 @@
           cpDest.value = (c.mode === 'Cash') ? 'POCKET_CASH' : (state.accounts[0] ? `ACC:${state.accounts[0].id}` : 'RECORD_ONLY');
         }
         document.getElementById('cpSendWa').checked = true;
+        if (document.getElementById('cpSettleOnly')) document.getElementById('cpSettleOnly').checked = false;
         openModal('custPayModal');
       };
 
@@ -4113,23 +4153,27 @@
         if (!Array.isArray(c.paymentHistory)) {
           c.paymentHistory = prevPaid > 0 ? [{ id: uid('cp'), date: c.paidDate || c.date || date, amount: prevPaid, mode: c.mode || 'UPI', dest: 'RECORD_ONLY' }] : [];
         }
-        const dest = document.getElementById('cpDest') ? document.getElementById('cpDest').value : 'RECORD_ONLY';
-        c.paymentHistory.push({ id: uid('cp'), date, amount: actualAdd > 0 ? actualAdd : amt, mode, dest });
+        const settleOnly = Boolean(document.getElementById('cpSettleOnly') && document.getElementById('cpSettleOnly').checked);
+        const dest = settleOnly ? 'SETTLE_ONLY' : (document.getElementById('cpDest') ? document.getElementById('cpDest').value : 'RECORD_ONLY');
+        const effMode = settleOnly ? 'Settle Only' : mode;
+        c.paymentHistory.push({ id: uid('cp'), date, amount: actualAdd > 0 ? actualAdd : amt, mode: effMode, dest, skipTx: settleOnly, note: settleOnly ? 'Settled (Record Only — ₹0 Cash/Bank effect)' : '' });
         c.paidAmount = Math.min(rec, prevPaid + amt);
-        c.mode = mode;
+        if (!settleOnly) c.mode = mode;
         c.paidDate = date;
         c.status = c.paidAmount >= rec ? 'Received' : 'Partial';
-        if (dest === 'POCKET_CASH') state.pocketCash = Math.round(Number(state.pocketCash || 0) + amt);
-        else if (dest === 'DRAWER_CASH') state.drawerCash = Math.round(Number(state.drawerCash || 0) + amt);
-        else if (dest && dest.startsWith('ACC:')) {
-          const acc = state.accounts.find(a => a.id === dest.slice(4));
-          if (acc) acc.balance = Math.round(Number(acc.balance || 0) + amt);
+        if (!settleOnly) {
+          if (dest === 'POCKET_CASH') state.pocketCash = Math.round(Number(state.pocketCash || 0) + amt);
+          else if (dest === 'DRAWER_CASH') state.drawerCash = Math.round(Number(state.drawerCash || 0) + amt);
+          else if (dest && dest.startsWith('ACC:')) {
+            const acc = state.accounts.find(a => a.id === dest.slice(4));
+            if (acc) acc.balance = Math.round(Number(acc.balance || 0) + amt);
+          }
         }
         saveState();
         closeModal('custPayModal');
         renderAll();
-        showToast(`${c.customer} se ${fmtINR(amt)} (${mode}) save ho gaya!`, 'success');
-        if (document.getElementById('cpSendWa').checked) {
+        showToast(settleOnly ? `${c.customer} ni ${fmtINR(amt)} Baki settle thayi (kyay add nathi thayu)!` : `${c.customer} se ${fmtINR(amt)} (${mode}) save ho gaya!`, 'success');
+        if (!settleOnly && document.getElementById('cpSendWa').checked) {
           window.__sendCustWa(c.id, amt, mode);
         }
       });
@@ -4199,6 +4243,7 @@
         document.getElementById('pvAmount').value = baki > 0 ? Math.round(baki) : '';
         document.getElementById('pvNote').value = '';
         document.getElementById('pvPhone').value = (state.vendorPhones && state.vendorPhones[vSel.value]) || '';
+        if (document.getElementById('pvSettleOnly')) document.getElementById('pvSettleOnly').checked = false;
         populatePayVendorSources();
         updatePvBalanceHint();
         openModal('payVendorModal');
@@ -4225,22 +4270,26 @@
           showToast('Sahi vendor aur amount daalein', 'error');
           return;
         }
-        let sourceLabel = 'Record Only';
-        if (source === 'POCKET_CASH') {
-          state.pocketCash = Math.round(Number(state.pocketCash || 0) - amount);
-          sourceLabel = 'Pocket Cash';
-        } else if (source === 'DRAWER_CASH') {
-          state.drawerCash = Math.round(Number(state.drawerCash || 0) - amount);
-          sourceLabel = 'Drawer Cash';
-        } else if (source.startsWith('ACC:')) {
-          const accId = source.slice(4);
-          const acc = state.accounts.find(a => a.id === accId);
-          if (acc) {
-            acc.balance = Math.round(Number(acc.balance || 0) - amount);
-            sourceLabel = acc.name;
+        const pvSettleOnly = Boolean(document.getElementById('pvSettleOnly') && document.getElementById('pvSettleOnly').checked);
+        let sourceLabel = pvSettleOnly ? 'Settle Only (No Effect)' : 'Record Only';
+        const effSource = pvSettleOnly ? 'SETTLE_ONLY' : source;
+        if (!pvSettleOnly) {
+          if (source === 'POCKET_CASH') {
+            state.pocketCash = Math.round(Number(state.pocketCash || 0) - amount);
+            sourceLabel = 'Pocket Cash';
+          } else if (source === 'DRAWER_CASH') {
+            state.drawerCash = Math.round(Number(state.drawerCash || 0) - amount);
+            sourceLabel = 'Drawer Cash';
+          } else if (source.startsWith('ACC:')) {
+            const accId = source.slice(4);
+            const acc = state.accounts.find(a => a.id === accId);
+            if (acc) {
+              acc.balance = Math.round(Number(acc.balance || 0) - amount);
+              sourceLabel = acc.name;
+            }
           }
         }
-        const pvMode = document.getElementById('pvMode').value || 'UPI';
+        const pvMode = pvSettleOnly ? 'Settle Only' : (document.getElementById('pvMode').value || 'UPI');
         const pvPhone = document.getElementById('pvPhone').value.trim();
         if (vendor && pvPhone) state.vendorPhones[vendor] = pvPhone;
         const newVp = {
@@ -4249,16 +4298,17 @@
           date,
           amount,
           mode: pvMode,
-          source,
+          source: effSource,
           sourceLabel,
-          note
+          skipTx: pvSettleOnly,
+          note: note || (pvSettleOnly ? 'Settled (Record Only — ₹0 Cash/Bank effect)' : '')
         };
         state.vendorPayments.push(newVp);
         saveState();
         closeModal('payVendorModal');
         renderAll();
-        showToast(`${vendor} ko ${fmtINR(amount)} (${pvMode}) payment save ho gaya!`, 'success');
-        window.__sendVendorWa(newVp.id);
+        showToast(pvSettleOnly ? `${vendor} ni ${fmtINR(amount)} Baki settle thayi (kyay add/minus nathi thayu)!` : `${vendor} ko ${fmtINR(amount)} (${pvMode}) payment save ho gaya!`, 'success');
+        if (!pvSettleOnly) window.__sendVendorWa(newVp.id);
       });
 
       window.__deleteVendorPayment = function (id) {
@@ -5241,6 +5291,153 @@
       window.__toggleConsultCustomer = function (name) {
         window.__expandedConsultCustomer = (window.__expandedConsultCustomer === name) ? null : name;
         renderConsultancy();
+      };
+
+      // ===== v31: Settle Only (Zero Effect) & Clickable KPI Breakdown =====
+      const cpSo = document.getElementById('cpSettleOnly');
+      if (cpSo) {
+        cpSo.addEventListener('change', () => {
+          const wa = document.getElementById('cpSendWa');
+          if (cpSo.checked && wa) wa.checked = false;
+        });
+      }
+
+      window.__quickSettleConsult = function (id) {
+        const c = state.consultancyEntries.find(x => x.id === id);
+        if (!c) return;
+        const rec = Number(c.received || 0);
+        const prevPaid = Number(c.paidAmount !== undefined ? c.paidAmount : 0);
+        const baki = Math.max(0, rec - prevPaid);
+        if (baki <= 0) { showToast('Already settled!', 'success'); return; }
+        askConfirm(
+          'Settle Customer Baki (Kyay Add Na Thay)',
+          `${c.customer} (${c.service}) ni ${fmtINR(baki)} Baki settle karvi che? Bank, Cash, Transactions ke Income ma ₹0 effect thase.`,
+          () => {
+            const today = getNowLocalDate();
+            if (!Array.isArray(c.paymentHistory)) {
+              c.paymentHistory = prevPaid > 0 ? [{ id: uid('cp'), date: c.paidDate || c.date || today, amount: prevPaid, mode: c.mode || 'UPI', dest: 'RECORD_ONLY' }] : [];
+            }
+            c.paymentHistory.push({ id: uid('cp'), date: today, amount: baki, mode: 'Settle Only', dest: 'SETTLE_ONLY', skipTx: true, note: 'Settled (Record Only — ₹0 Cash/Bank effect)' });
+            c.paidAmount = rec;
+            c.paidDate = today;
+            c.status = 'Received';
+            saveState();
+            renderAll();
+            showToast(`${c.customer}: ${fmtINR(baki)} settled (₹0 cash/bank effect)`, 'success');
+          }
+        );
+      };
+
+      window.__quickSettleVendor = function (vendName) {
+        const baki = getVendorTotalBaki(vendName);
+        if (baki <= 0) { showToast('Already settled!', 'success'); return; }
+        askConfirm(
+          'Settle Vendor Baki (Kyay Add Na Thay)',
+          `${vendName} ni ${fmtINR(baki)} Baki settle karvi che? Bank, Cash ke Expense ma ₹0 effect thase.`,
+          () => {
+            if (!Array.isArray(state.vendorPayments)) state.vendorPayments = [];
+            state.vendorPayments.push({
+              id: uid('vp'),
+              vendor: vendName,
+              date: getNowLocalDate(),
+              amount: baki,
+              mode: 'Settle Only',
+              source: 'SETTLE_ONLY',
+              sourceLabel: 'Settle Only (No Effect)',
+              skipTx: true,
+              note: 'Settled (Record Only — ₹0 Cash/Bank effect)'
+            });
+            saveState();
+            renderAll();
+            showToast(`${vendName}: ${fmtINR(baki)} settled (₹0 cash/bank effect)`, 'success');
+          }
+        );
+      };
+
+      window.__openConsultBreakdown = function (kind) {
+        const rows = (window.__lastConsultFiltered || []).slice();
+        const mFilter = document.getElementById('consultMonthFilter').value;
+        const periodLabel = mFilter === 'SELECTED' ? fmtMonthName(selectedMonth) : 'All Time';
+        const titleEl = document.getElementById('kbTitle');
+        const sumEl = document.getElementById('kbSummary');
+        const bodyEl = document.getElementById('kbBody');
+        const totalRec = rows.reduce((a, c) => a + Number(c.received || 0), 0);
+        const totalCost = rows.reduce((a, c) => a + Number(c.cost || 0), 0);
+        const netPL = totalRec - totalCost;
+
+        if (kind === 'total') {
+          titleEl.textContent = `Customer se Liya — Hisab (${periodLabel})`;
+          sumEl.innerHTML = `Total Fee of <strong>${rows.length}</strong> filtered entries = <strong style="color:var(--primary)">${fmtINR(totalRec)}</strong> <span style="color:var(--text-muted)">(Paid + Baki banne included)</span>`;
+          bodyEl.innerHTML = rows.length === 0 ? '<div class="empty-state">Koi entry nahi hai.</div>' : `
+            <table>
+              <thead><tr><th>Date</th><th>Customer</th><th>Service</th><th class="text-right">Fee (Liya)</th></tr></thead>
+              <tbody>
+                ${rows.map(c => `<tr><td class="num" style="white-space:nowrap">${escHtml(c.date)}</td><td><strong>${escHtml(c.customer || '—')}</strong></td><td>${escHtml(c.service || '')}</td><td class="text-right num">${fmtINR(c.received)}</td></tr>`).join('')}
+                <tr style="font-weight:800;background:var(--primary-soft)"><td colspan="3">TOTAL</td><td class="text-right num">${fmtINR(totalRec)}</td></tr>
+              </tbody>
+            </table>`;
+        } else if (kind === 'cost') {
+          const selfCost = rows.filter(c => (c.vendor || 'Self / Direct') === 'Self / Direct').reduce((a, c) => a + Number(c.cost || 0), 0);
+          const extCost = totalCost - selfCost;
+          const allPaidToVend = (state.vendorPayments || []).reduce((a, p) => a + Number(p.amount || 0), 0);
+          titleEl.textContent = `Samne Diya / Dena (COST) — Hisab (${periodLabel})`;
+          sumEl.innerHTML =
+            `Total Work Cost = <strong style="color:var(--rose)">${fmtINR(totalCost)}</strong><br>` +
+            `<span style="font-size:11.5px;color:var(--text-muted)">Outside Vendor Cost: <strong>${fmtINR(extCost)}</strong> • Self / Direct Cost: <strong>${fmtINR(selfCost)}</strong> • All-Time Vendor Paid/Settled: <strong>${fmtINR(allPaidToVend)}</strong></span>`;
+          const costRows = rows.filter(c => Number(c.cost || 0) > 0);
+          bodyEl.innerHTML = costRows.length === 0 ? '<div class="empty-state">Koi cost entry nahi hai.</div>' : `
+            <table>
+              <thead><tr><th>Date</th><th>Vendor</th><th>Customer / Service</th><th class="text-right">Cost</th></tr></thead>
+              <tbody>
+                ${costRows.map(c => {
+                  const v = c.vendor || 'Self / Direct';
+                  return `<tr><td class="num" style="white-space:nowrap">${escHtml(c.date)}</td><td><strong>${escHtml(v)}</strong>${v === 'Self / Direct' ? ' <span class="kpi-badge badge-violet" style="font-size:9.5px">Self</span>' : ''}</td><td>${escHtml(c.customer || '—')} • <span style="color:var(--text-muted)">${escHtml(c.service || '')}</span></td><td class="text-right num amt-out">${fmtINR(c.cost)}</td></tr>`;
+                }).join('')}
+                <tr style="font-weight:800;background:var(--primary-soft)"><td colspan="3">TOTAL COST</td><td class="text-right num amt-out">${fmtINR(totalCost)}</td></tr>
+              </tbody>
+            </table>`;
+        } else if (kind === 'profit') {
+          titleEl.textContent = `Net Profit / Loss — Hisab (${periodLabel})`;
+          sumEl.innerHTML = `Formula: <strong>Liya (${fmtINR(totalRec)}) − Cost (${fmtINR(totalCost)})</strong> = <strong style="color:${netPL >= 0 ? 'var(--emerald)' : 'var(--rose)'}">${netPL >= 0 ? '+' : ''}${fmtINR(netPL)}</strong> (${totalRec > 0 ? ((netPL / totalRec) * 100).toFixed(1) : '0.0'}%)`;
+          bodyEl.innerHTML = rows.length === 0 ? '<div class="empty-state">Koi entry nahi hai.</div>' : `
+            <table>
+              <thead><tr><th>Date</th><th>Customer / Service</th><th class="text-right">Liya</th><th class="text-right">Cost</th><th class="text-right">Profit</th></tr></thead>
+              <tbody>
+                ${rows.map(c => {
+                  const p = Number(c.received || 0) - Number(c.cost || 0);
+                  return `<tr><td class="num" style="white-space:nowrap">${escHtml(c.date)}</td><td><strong>${escHtml(c.customer || '—')}</strong><div style="font-size:11px;color:var(--text-muted)">${escHtml(c.service || '')}</div></td><td class="text-right num">${fmtINR(c.received)}</td><td class="text-right num amt-out">${fmtINR(c.cost)}</td><td class="text-right num ${p >= 0 ? 'amt-in' : 'amt-out'}">${p >= 0 ? '+' : ''}${fmtINR(p)}</td></tr>`;
+                }).join('')}
+                <tr style="font-weight:800;background:var(--primary-soft)"><td colspan="2">TOTAL</td><td class="text-right num">${fmtINR(totalRec)}</td><td class="text-right num amt-out">${fmtINR(totalCost)}</td><td class="text-right num ${netPL >= 0 ? 'amt-in' : 'amt-out'}">${netPL >= 0 ? '+' : ''}${fmtINR(netPL)}</td></tr>
+              </tbody>
+            </table>`;
+        } else if (kind === 'baki') {
+          const pendRows = rows.filter(c => {
+            const rec = Number(c.received || 0);
+            const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
+            return rec - paid > 0;
+          });
+          const totalBaki = pendRows.reduce((a, c) => {
+            const rec = Number(c.received || 0);
+            const paid = Number(c.paidAmount !== undefined ? c.paidAmount : 0);
+            return a + Math.max(0, rec - paid);
+          }, 0);
+          titleEl.textContent = `Customer Baki — Hisab (${periodLabel})`;
+          sumEl.innerHTML = `Pending <strong>${pendRows.length}</strong> entries = <strong style="color:${totalBaki > 0 ? 'var(--rose)' : 'var(--emerald)'}">${fmtINR(totalBaki)}</strong>`;
+          bodyEl.innerHTML = pendRows.length === 0 ? '<div class="empty-state">Koi Customer Baki nahi hai! ✅</div>' : `
+            <table>
+              <thead><tr><th>Date</th><th>Customer / Service</th><th class="text-right">Fee</th><th class="text-right">Paid</th><th class="text-right">Baki</th></tr></thead>
+              <tbody>
+                ${pendRows.map(c => {
+                  const rec = Number(c.received || 0);
+                  const paid = Number(c.paidAmount !== undefined ? c.paidAmount : 0);
+                  const baki = Math.max(0, rec - paid);
+                  return `<tr><td class="num" style="white-space:nowrap">${escHtml(c.date)}</td><td><strong>${escHtml(c.customer || '—')}</strong><div style="font-size:11px;color:var(--text-muted)">${escHtml(c.service || '')}</div></td><td class="text-right num">${fmtINR(rec)}</td><td class="text-right num amt-in">${fmtINR(paid)}</td><td class="text-right num" style="font-weight:700;color:var(--rose)">${fmtINR(baki)}</td></tr>`;
+                }).join('')}
+                <tr style="font-weight:800;background:var(--primary-soft)"><td colspan="4">TOTAL BAKI</td><td class="text-right num" style="color:var(--rose)">${fmtINR(totalBaki)}</td></tr>
+              </tbody>
+            </table>`;
+        }
+        openModal('kpiBreakdownModal');
       };
 
       window.__toggleVendor = function (name) {
