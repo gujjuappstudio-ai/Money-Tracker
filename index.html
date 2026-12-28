@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v31 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v33 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -494,22 +494,6 @@
     }
 
     /* Privacy Blur Toggle — hides ALL dashboard & app amounts */
-    body.privacy-blur .kpi-value,
-    body.privacy-blur .kpi-foot,
-    body.privacy-blur .hero-value,
-    body.privacy-blur .hero-stat-val,
-    body.privacy-blur #monthlyHero strong,
-    body.privacy-blur .bal-mini-val,
-    body.privacy-blur .balance-val,
-    body.privacy-blur #drawerCashVal,
-    body.privacy-blur #pocketCashVal,
-    body.privacy-blur #totalExpenseLabel,
-    body.privacy-blur .cat-row-top .num,
-    body.privacy-blur .num,
-    body.privacy-blur .amt-in,
-    body.privacy-blur .amt-out,
-    body.privacy-blur .amt-cyan,
-    body.privacy-blur .amt-emi,
     body.privacy-blur .chart-box {
       filter: blur(7px);
       user-select: none;
@@ -694,7 +678,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v31</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v33</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -1715,6 +1699,34 @@
 
 
   <!-- Loan Pre-Payment Modal -->
+  <div class="modal-backdrop" id="vendorOpeningModal">
+    <div class="modal" style="max-width:430px">
+      <div class="modal-head">
+        <h3>📋 Vendor Opening Baki (Pahela No Hisab)</h3>
+        <button class="btn btn-secondary btn-sm" data-close="vendorOpeningModal">✕</button>
+      </div>
+      <form id="vendorOpeningForm" class="form-grid">
+        <input type="hidden" id="voVendorName" />
+        <div class="form-field full" id="voInfoBox" style="background:var(--primary-soft);border:1px solid var(--border);border-radius:10px;padding:9px 12px;font-size:12.5px"></div>
+        <div class="form-field full">
+          <label class="form-label" for="voAmount">Pahela No Baki Amount (₹)</label>
+          <input type="number" id="voAmount" class="input" min="0" step="1" placeholder="e.g. 2500 (0 to clear)" required />
+        </div>
+        <div class="form-field full">
+          <label class="form-label" for="voNote">Note (Optional)</label>
+          <input type="text" id="voNote" class="input" placeholder="e.g. Old pending hisab before app" />
+        </div>
+        <div class="form-field full" style="font-size:11.5px;color:var(--text-muted)">
+          ℹ️ Aa rakam khali aa vendor na <strong>Baki / Statement</strong> ma j add thase — Bank, Cash, ke Monthly Profit ma <strong>₹0 effect</strong> thase.
+        </div>
+        <div class="modal-foot form-field full" style="flex-direction:row">
+          <button type="button" class="btn btn-secondary" data-close="vendorOpeningModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Opening Baki</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="kpiBreakdownModal">
     <div class="modal" style="max-width:680px">
       <div class="modal-head">
@@ -1909,6 +1921,7 @@
         cashTransfers: [],
         sipPayments: [],
         vendorPayments: [],
+        vendorOpeningBalances: {},
         consultancyName: '',
         customerPhones: {},
         vendorPhones: {},
@@ -1964,6 +1977,7 @@
         s.cashTransfers = Array.isArray(s.cashTransfers) ? s.cashTransfers : [];
         s.sipPayments = Array.isArray(s.sipPayments) ? s.sipPayments : [];
         s.vendorPayments = Array.isArray(s.vendorPayments) ? s.vendorPayments : [];
+        s.vendorOpeningBalances = (s.vendorOpeningBalances && typeof s.vendorOpeningBalances === 'object') ? s.vendorOpeningBalances : {};
         s.consultancyName = String(s.consultancyName || '').trim();
         s.customerPhones = (s.customerPhones && typeof s.customerPhones === 'object') ? s.customerPhones : {};
         s.vendorPhones = (s.vendorPhones && typeof s.vendorPhones === 'object') ? s.vendorPhones : {};
@@ -2037,11 +2051,20 @@
         }
       }
 
+      function withUnmaskedINR(fn) {
+        const prev = window.__bypassPrivacyMask;
+        window.__bypassPrivacyMask = true;
+        try { return fn(); } finally { window.__bypassPrivacyMask = prev; }
+      }
       function fmtINR(n) {
         const val = Number(n) || 0;
         const abs = Math.abs(val);
         const formatted = abs.toLocaleString('en-IN', { maximumFractionDigits: 0 });
-        return val < 0 ? `-₹${formatted}` : `₹${formatted}`;
+        const out = val < 0 ? `-₹${formatted}` : `₹${formatted}`;
+        if (!window.__bypassPrivacyMask && typeof state !== 'undefined' && state && state.privacyBlur) {
+          return out.replace(/\d/g, 'X');
+        }
+        return out;
       }
 
       function fmtMonthName(ym) {
@@ -2663,12 +2686,13 @@
         const vendorLedger = allVendors.map(vName => {
           const rows = state.consultancyEntries.filter(c => (c.vendor || 'Self / Direct') === vName);
           const totalCost = rows.reduce((a, c) => a + Number(c.cost || 0), 0);
+          const openingBaki = getVendorOpening(vName);
           const paidToVendor = (state.vendorPayments || [])
             .filter(p => p.vendor === vName)
             .reduce((a, p) => a + Number(p.amount || 0), 0);
-          const bakiToVendor = totalCost - paidToVendor;
-          return { name: vName, count: rows.length, totalCost, paidToVendor, bakiToVendor };
-        }).filter(x => x.count > 0 || x.paidToVendor > 0 || state.vendors.includes(x.name))
+          const bakiToVendor = (totalCost + openingBaki) - paidToVendor;
+          return { name: vName, count: rows.length, totalCost, openingBaki, paidToVendor, bakiToVendor };
+        }).filter(x => x.count > 0 || x.openingBaki > 0 || x.paidToVendor > 0 || state.vendors.includes(x.name))
           .sort((a, b) => b.bakiToVendor - a.bakiToVendor || b.totalCost - a.totalCost);
 
         if (window.__expandedVendor && !vendorLedger.some(v => v.name === window.__expandedVendor)) {
@@ -2715,7 +2739,7 @@
                         </div>
                       </div>
                       <div class="cust-acc-stats">
-                        <span class="num">Cost: ${fmtINR(v.totalCost)}</span>
+                        <span class="num">Cost: ${fmtINR(v.totalCost)}${v.openingBaki > 0 ? ` <span class="kpi-badge badge-amber" style="font-size:10px">+Op ${fmtINR(v.openingBaki)}</span>` : ''}</span>
                         <span class="num amt-in">Paid: ${fmtINR(v.paidToVendor)}</span>
                         <span class="kpi-badge ${v.bakiToVendor > 0 ? 'badge-rose' : 'badge-emerald'}">Baki: ${fmtINR(v.bakiToVendor)}</span>
                       </div>
@@ -2735,11 +2759,12 @@
                       <div class="cust-acc-actions-bar">
                         <button type="button" class="btn ${v.bakiToVendor > 0 ? 'btn-emerald' : 'btn-secondary'} btn-sm" onclick="window.__openPayVendor('${safeVName}')">₹ Pay Vendor</button>
                         ${v.bakiToVendor > 0 ? `<button type="button" class="btn btn-secondary btn-sm" title="Settle Vendor Baki without deducting Cash/Bank/Expense" onclick="window.__quickSettleVendor('${safeVName}')">✓ Settle</button>` : ''}
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="window.__openVendorOpening('${safeVName}')">${v.openingBaki > 0 ? 'Edit Op. Baki' : '+ Opening Baki'}</button>
                         <button type="button" class="btn btn-secondary btn-sm" onclick="window.__printVendorStatement('${safeVName}')">📄 Statement</button>
                         <button type="button" class="btn btn-danger-soft btn-sm" title="Remove Vendor" onclick="window.__removeVendor('${safeVName}')">Del Vendor</button>
                       </div>
                       ${vWorks.length === 0
-                        ? `<div style="font-size:12px;color:var(--text-muted);padding:6px 2px">Is vendor ko abhi koi work entry assign nahi hui.</div>`
+                        ? `${v.openingBaki > 0 ? `<div style="background:var(--primary-soft);border:1px dashed var(--primary);border-radius:8px;padding:7px 10px;font-size:12px;margin-bottom:6px"><strong>Opening Baki (Pahela No Hisab):</strong> ${fmtINR(v.openingBaki)}${getVendorOpeningNote(v.name) ? ` — <span style="color:var(--text-muted)">${escHtml(getVendorOpeningNote(v.name))}</span>` : ''}</div>` : ''}<div style="font-size:12px;color:var(--text-muted);padding:6px 2px">Is vendor ko abhi koi work entry assign nahi hui.</div>`
                         : `
                           <div class="table-wrap" style="margin-bottom:${vPays.length ? '10px' : '0'}">
                             <table>
@@ -3313,6 +3338,7 @@
           state.privacyBlur = !state.privacyBlur;
           saveState();
           applyPrivacyUI();
+          renderAll();
         });
       }
 
@@ -4188,14 +4214,24 @@
         showToast(`${c.customer} ka payment Received mark ho gaya!`, 'success');
       };
 
+      function getVendorOpening(vName) {
+        const obj = state.vendorOpeningBalances && state.vendorOpeningBalances[vName];
+        if (obj && typeof obj === 'object') return Math.max(0, Number(obj.amount || 0));
+        return Math.max(0, Number(obj || 0));
+      }
+      function getVendorOpeningNote(vName) {
+        const obj = state.vendorOpeningBalances && state.vendorOpeningBalances[vName];
+        return (obj && typeof obj === 'object' && obj.note) ? String(obj.note) : '';
+      }
       function getVendorBaki(vName) {
         const totalCost = state.consultancyEntries
           .filter(c => (c.vendor || 'Self / Direct') === vName)
           .reduce((a, c) => a + Number(c.cost || 0), 0);
+        const opening = getVendorOpening(vName);
         const totalPaid = (state.vendorPayments || [])
           .filter(p => p.vendor === vName)
           .reduce((a, p) => a + Number(p.amount || 0), 0);
-        return totalCost - totalPaid;
+        return (totalCost + opening) - totalPaid;
       }
 
       function populatePayVendorSources() {
@@ -5328,6 +5364,34 @@
         );
       };
 
+      // ===== v32: Vendor Opening Baki (Pahela No Hisab) =====
+      window.__openVendorOpening = function (vendName) {
+        const cur = getVendorOpening(vendName);
+        const note = getVendorOpeningNote(vendName);
+        document.getElementById('voVendorName').value = vendName;
+        document.getElementById('voAmount').value = cur > 0 ? cur : '';
+        document.getElementById('voNote').value = note;
+        document.getElementById('voInfoBox').innerHTML = `<strong>Vendor:</strong> ${escHtml(vendName)} • Current Opening Baki: <strong>${fmtINR(cur)}</strong>`;
+        openModal('vendorOpeningModal');
+      };
+
+      document.getElementById('vendorOpeningForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const vendName = document.getElementById('voVendorName').value;
+        const amt = Math.max(0, Math.round(Number(document.getElementById('voAmount').value || 0)));
+        const note = document.getElementById('voNote').value.trim();
+        if (!vendName) return;
+        if (!state.vendorOpeningBalances || typeof state.vendorOpeningBalances !== 'object') {
+          state.vendorOpeningBalances = {};
+        }
+        if (amt <= 0) delete state.vendorOpeningBalances[vendName];
+        else state.vendorOpeningBalances[vendName] = { amount: amt, note };
+        saveState();
+        closeModal('vendorOpeningModal');
+        renderAll();
+        showToast(amt > 0 ? `${vendName}: Opening Baki ${fmtINR(amt)} saved!` : `${vendName}: Opening Baki cleared.`, 'success');
+      });
+
       window.__quickSettleVendor = function (vendName) {
         const baki = getVendorTotalBaki(vendName);
         if (baki <= 0) { showToast('Already settled!', 'success'); return; }
@@ -5502,13 +5566,7 @@
       }
 
       function getVendorTotalBaki(vendName) {
-        const totalCost = state.consultancyEntries
-          .filter(c => (c.vendor || 'Self / Direct') === vendName)
-          .reduce((a, c) => a + Number(c.cost || 0), 0);
-        const totalPaid = (state.vendorPayments || [])
-          .filter(p => p.vendor === vendName)
-          .reduce((a, p) => a + Number(p.amount || 0), 0);
-        return Math.max(0, totalCost - totalPaid);
+        return Math.max(0, getVendorBaki(vendName));
       }
 
       window.__openContraSettle = function (custName, vendName) {
@@ -5749,8 +5807,10 @@
           .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
         const ph = (state.vendorPhones && state.vendorPhones[vendName]) || '';
         const totalCost = works.reduce((a, c) => a + Number(c.cost || 0), 0);
+        const opBaki = getVendorOpening(vendName);
+        const opNote = getVendorOpeningNote(vendName);
         const totalPaid = pays.reduce((a, p) => a + Number(p.amount || 0), 0);
-        const totalBaki = totalCost - totalPaid;
+        const totalBaki = (totalCost + opBaki) - totalPaid;
 
         const linkedCust = findLinkedCustomerForVendor(vendName);
         const custBaki = linkedCust ? getCustomerTotalBaki(linkedCust) : 0;
@@ -5795,6 +5855,7 @@
             </table>
           ` : ''}
           <table class="summary">
+            ${opBaki > 0 ? `<tr><td>Opening Baki${opNote ? ` (${escHtml(opNote)})` : ''}</td><td class="num">${fmtINR(opBaki)}</td></tr>` : ''}
             <tr><td>Total Work Cost</td><td class="num">${fmtINR(totalCost)}</td></tr>
             <tr><td>Total Paid / Adjusted</td><td class="num">${fmtINR(totalPaid)}</td></tr>
             <tr class="final"><td>Pending Balance (Baki)</td><td class="num">${fmtINR(totalBaki)}</td></tr>
@@ -5935,6 +5996,16 @@
       applyPrivacyUI();
       applyMonthlyLoanInterest();
       applyAutoLoanEmis();
+      
+      ['__printCustomerStatement', '__printVendorStatement', '__sendCustWa', '__sendVendorWa', '__sendWeeklyReminder'].forEach(fnName => {
+        const orig = window[fnName];
+        if (typeof orig === 'function') {
+          window[fnName] = function (...args) {
+            return withUnmaskedINR(() => orig.apply(this, args));
+          };
+        }
+      });
+
       renderAll();
       checkPinLockOnBoot();
     })();

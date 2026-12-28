@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mera-finance-tracker-v31';
+const CACHE_NAME = 'mera-finance-tracker-v33';
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener('install', (event) => {
