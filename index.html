@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v28 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v30 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -628,6 +628,41 @@
     body.dark-mode .notice-box { background: rgba(217,119,6,0.18); border-color: rgba(245,158,11,0.45); color: #fde68a; }
     body.dark-mode input::placeholder { color: #64748b; }
     .due-dot { display:inline-block; background:var(--rose); color:#fff; font-size:10px; font-weight:800; padding:1px 5px; border-radius:999px; margin-left:4px; line-height:1.3; }
+
+    /* Customer-Grouped Accordion Register */
+    .cust-acc-list { display: flex; flex-direction: column; gap: 8px; }
+    .cust-acc-card { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+    .cust-acc-card.open { border-color: var(--primary); box-shadow: 0 3px 12px rgba(37,99,235,0.12); }
+    .cust-acc-head {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap; padding: 11px 13px; text-align: left;
+      background: var(--surface-alt); cursor: pointer;
+    }
+    .cust-acc-card.open .cust-acc-head { background: var(--primary-soft); border-bottom: 1px solid var(--border); }
+    .cust-acc-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .cust-acc-arrow { font-size: 13px; color: var(--primary); font-weight: 800; width: 14px; display: inline-block; }
+    .cust-acc-name { font-size: 14px; font-weight: 700; color: var(--text); }
+    .cust-acc-meta { font-size: 11px; color: var(--text-muted); }
+    .cust-acc-stats { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+    .cust-acc-body { display: none; padding: 6px 10px 10px; }
+    .cust-acc-card.open .cust-acc-body { display: block; }
+    .mutual-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      background: var(--primary-soft); border: 1px dashed var(--primary); border-radius: 10px;
+      padding: 8px 12px; margin-bottom: 10px; font-size: 12px;
+    }
+    .mutual-strip strong { font-weight: 700; }
+    .cust-acc-actions-bar {
+      display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .badge-both {
+      background: rgba(124, 58, 237, 0.14); color: #6d28d9; border: 1px solid rgba(124, 58, 237, 0.28);
+    }
+    body.dark-mode .badge-both {
+      background: rgba(167, 139, 250, 0.18); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.35);
+    }
+
   </style>
 </head>
 <body>
@@ -650,7 +685,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v28</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v30</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -1248,15 +1283,6 @@
           <label class="form-label" for="cPaidAmount">Customer ne Abhi Kitna Diya (₹)</label>
           <input type="number" id="cPaidAmount" class="input" min="0" step="1" placeholder="Auto (Full ya 0)" />
         </div>
-        <div class="form-field">
-          <label class="form-label" for="cWorkStatus">Work Status (Progress)</label>
-          <select id="cWorkStatus" class="select">
-            <option value="New">🆕 New</option>
-            <option value="Process">⏳ Process</option>
-            <option value="Done">✅ Done</option>
-            <option value="Delivered">📦 Delivered</option>
-          </select>
-        </div>
         <div class="form-field full">
           <label class="form-label" for="cNote">Notes (Optional)</label>
           <input type="text" id="cNote" class="input" placeholder="e.g. New card, name correction, KYC..." />
@@ -1668,6 +1694,39 @@
 
 
   <!-- Loan Pre-Payment Modal -->
+  <div class="modal-backdrop" id="contraSettleModal">
+    <div class="modal" style="max-width:460px">
+      <div class="modal-head">
+        <h3>⇄ Mutual Adjust (Vendor ⇄ Customer)</h3>
+        <button class="btn btn-secondary btn-sm" data-close="contraSettleModal">✕</button>
+      </div>
+      <form id="contraSettleForm" class="form-grid">
+        <input type="hidden" id="csCustName" />
+        <input type="hidden" id="csVendName" />
+        <div class="form-field full" id="csSummaryBox" style="background:var(--primary-soft);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.5"></div>
+        <div class="form-field">
+          <label class="form-label" for="csAmount">Adjust Amount (₹)</label>
+          <input type="number" id="csAmount" class="input" min="1" step="1" required />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="csDate">Adjust Date</label>
+          <input type="date" id="csDate" class="input" required />
+        </div>
+        <div class="form-field full">
+          <label class="form-label" for="csNote">Note (Optional)</label>
+          <input type="text" id="csNote" class="input" placeholder="e.g. Mutual bill settlement" />
+        </div>
+        <div class="form-field full" style="font-size:11.5px;color:var(--text-muted)">
+          ℹ️ Bank ya Cash balance ma <strong>₹0 change</strong> thase. Banne side (Customer Baki ane Vendor Baki) mathi etli amount settle thayi jashe.
+        </div>
+        <div class="modal-foot form-field full" style="flex-direction:row">
+          <button type="button" class="btn btn-secondary" data-close="contraSettleModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Confirm Mutual Adjust</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="prepayLoanModal">
     <div class="modal" style="max-width:420px">
       <div class="modal-head">
@@ -2575,27 +2634,118 @@
         }).filter(x => x.count > 0 || x.paidToVendor > 0 || state.vendors.includes(x.name))
           .sort((a, b) => b.bakiToVendor - a.bakiToVendor || b.totalCost - a.totalCost);
 
+        if (window.__expandedVendor && !vendorLedger.some(v => v.name === window.__expandedVendor)) {
+          window.__expandedVendor = null;
+        }
         document.getElementById('regularVendorTableWrap').innerHTML = vendorLedger.length === 0
           ? `<div class="empty-state">Abhi koi vendor/agent add nahi hai.</div>`
           : `
-            <table>
-              <thead><tr><th>Vendor / Agent</th><th class="text-right">Works</th><th class="text-right">Total Cost</th><th class="text-right">Total Paid</th><th class="text-right">Total Baki</th><th class="text-right">Action</th></tr></thead>
-              <tbody>
-                ${vendorLedger.map(v => `
-                  <tr>
-                    <td><strong>${escHtml(v.name)}</strong>${state.vendorPhones && state.vendorPhones[v.name] ? `<div style="font-size:10.5px;color:var(--text-muted)">📱 ${escHtml(state.vendorPhones[v.name])}</div>` : ''}${Object.keys(state.vendorRates[v.name] || {}).length > 0 ? ` <span class="kpi-badge badge-cyan" style="font-size:10px">${Object.keys(state.vendorRates[v.name]).length} rate</span>` : ''}</td>
-                    <td class="text-right num">${v.count}</td>
-                    <td class="text-right num">${fmtINR(v.totalCost)}</td>
-                    <td class="text-right num amt-in">${fmtINR(v.paidToVendor)}</td>
-                    <td class="text-right num" style="font-weight:700;color:${v.bakiToVendor > 0 ? 'var(--rose)' : 'var(--emerald)'}">${fmtINR(v.bakiToVendor)}</td>
-                    <td class="text-right" style="white-space:nowrap">
-                      <button type="button" class="btn ${v.bakiToVendor > 0 ? 'btn-emerald' : 'btn-secondary'} btn-sm" onclick="window.__openPayVendor('${escHtml(v.name).replace(/'/g, '')}')">Pay</button>
-                      <button type="button" class="btn btn-danger-soft btn-sm" title="Remove Vendor" onclick="window.__removeVendor('${escHtml(v.name).replace(/'/g, '')}')">Del</button>
-                    </td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
+            <div class="cust-acc-list">
+              ${vendorLedger.map(v => {
+                const isOpen = window.__expandedVendor === v.name;
+                const vPh = (state.vendorPhones && state.vendorPhones[v.name]) || '';
+                const vWorks = state.consultancyEntries
+                  .filter(c => (c.vendor || 'Self / Direct') === v.name)
+                  .slice()
+                  .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+                const vPays = (state.vendorPayments || [])
+                  .filter(p => p.vendor === v.name)
+                  .slice()
+                  .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.id || '').localeCompare(a.id || ''));
+                const latestDate = [
+                  ...vWorks.map(x => x.date || ''),
+                  ...vPays.map(x => x.date || '')
+                ].filter(Boolean).sort().pop() || '—';
+                const linkedCust = findLinkedCustomerForVendor(v.name);
+                const custBaki = linkedCust ? getCustomerTotalBaki(linkedCust) : 0;
+                const netPos = custBaki - v.bakiToVendor;
+                const rateCount = Object.keys((state.vendorRates && state.vendorRates[v.name]) || {}).length;
+                const safeVName = escHtml(v.name).replace(/'/g, "\\'");
+                const safeCName = linkedCust ? escHtml(linkedCust).replace(/'/g, "\\'") : '';
+                return `
+                  <div class="cust-acc-card ${isOpen ? 'open' : ''}">
+                    <button type="button" class="cust-acc-head" onclick="window.__toggleVendor('${safeVName}')">
+                      <div class="cust-acc-left">
+                        <span class="cust-acc-arrow">${isOpen ? '▾' : '▸'}</span>
+                        <div>
+                          <div class="cust-acc-name">
+                            ${escHtml(v.name)}
+                            <span class="kpi-badge badge-primary" style="font-size:10px;margin-left:4px">${v.count} ${v.count === 1 ? 'work' : 'works'}</span>
+                            ${linkedCust ? `<span class="kpi-badge badge-both" style="font-size:10px;margin-left:3px">Both (C+V)</span>` : ''}
+                            ${rateCount > 0 ? `<span class="kpi-badge badge-cyan" style="font-size:10px;margin-left:3px">${rateCount} rate</span>` : ''}
+                          </div>
+                          <div class="cust-acc-meta">${vPh ? `📱 ${escHtml(vPh)} • ` : ''}Latest: ${escHtml(latestDate)}</div>
+                        </div>
+                      </div>
+                      <div class="cust-acc-stats">
+                        <span class="num">Cost: ${fmtINR(v.totalCost)}</span>
+                        <span class="num amt-in">Paid: ${fmtINR(v.paidToVendor)}</span>
+                        <span class="kpi-badge ${v.bakiToVendor > 0 ? 'badge-rose' : 'badge-emerald'}">Baki: ${fmtINR(v.bakiToVendor)}</span>
+                      </div>
+                    </button>
+                    <div class="cust-acc-body">
+                      ${linkedCust ? `
+                        <div class="mutual-strip">
+                          <div>
+                            <strong>⇄ Mutual Link (${escHtml(linkedCust)}):</strong>
+                            Levana (Cust Baki): <strong style="color:${custBaki > 0 ? 'var(--emerald)' : 'var(--text-muted)'}">${fmtINR(custBaki)}</strong> •
+                            Devana (Vend Baki): <strong style="color:${v.bakiToVendor > 0 ? 'var(--rose)' : 'var(--text-muted)'}">${fmtINR(v.bakiToVendor)}</strong> •
+                            Net: <strong style="color:${netPos > 0 ? 'var(--emerald)' : netPos < 0 ? 'var(--rose)' : 'var(--primary)'}">${netPos > 0 ? `${fmtINR(netPos)} Levana` : netPos < 0 ? `${fmtINR(Math.abs(netPos))} Devana` : '₹0 Settled'}</strong>
+                          </div>
+                          ${(custBaki > 0 && v.bakiToVendor > 0) ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.__openContraSettle('${safeCName}','${safeVName}')">⇄ Mutual Adjust</button>` : ''}
+                        </div>
+                      ` : ''}
+                      <div class="cust-acc-actions-bar">
+                        <button type="button" class="btn ${v.bakiToVendor > 0 ? 'btn-emerald' : 'btn-secondary'} btn-sm" onclick="window.__openPayVendor('${safeVName}')">₹ Pay Vendor</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="window.__printVendorStatement('${safeVName}')">📄 Statement</button>
+                        <button type="button" class="btn btn-danger-soft btn-sm" title="Remove Vendor" onclick="window.__removeVendor('${safeVName}')">Del Vendor</button>
+                      </div>
+                      ${vWorks.length === 0
+                        ? `<div style="font-size:12px;color:var(--text-muted);padding:6px 2px">Is vendor ko abhi koi work entry assign nahi hui.</div>`
+                        : `
+                          <div class="table-wrap" style="margin-bottom:${vPays.length ? '10px' : '0'}">
+                            <table>
+                              <thead><tr><th>Date</th><th>Customer</th><th>Service / Note</th><th class="text-right">Vendor Cost</th></tr></thead>
+                              <tbody>
+                                ${vWorks.map(c => `
+                                  <tr>
+                                    <td class="num" style="white-space:nowrap">${escHtml(c.date)}</td>
+                                    <td><strong>${escHtml(c.customer || '—')}</strong></td>
+                                    <td><span class="kpi-badge badge-cyan">${escHtml(c.service)}</span>${c.note ? ` <span style="font-size:11px;color:var(--text-muted)">${escHtml(c.note)}</span>` : ''}</td>
+                                    <td class="text-right num amt-out">${fmtINR(c.cost)}</td>
+                                  </tr>
+                                `).join('')}
+                              </tbody>
+                            </table>
+                          </div>
+                        `
+                      }
+                      ${vPays.length > 0 ? `
+                        <div style="font-size:11.5px;font-weight:700;color:var(--text-muted);margin:6px 0 4px">Payments / Adjustments to ${escHtml(v.name)}</div>
+                        <div class="table-wrap">
+                          <table>
+                            <thead><tr><th>Date</th><th>Mode / Note</th><th class="text-right">Amount</th><th class="text-right">Action</th></tr></thead>
+                            <tbody>
+                              ${vPays.map(vp => `
+                                <tr>
+                                  <td class="num" style="white-space:nowrap">${escHtml(vp.date)}</td>
+                                  <td>${escHtml(vp.sourceLabel || 'Record Only')}${vp.note ? `<div style="font-size:11px;color:var(--text-muted)">${escHtml(vp.note)}</div>` : ''}</td>
+                                  <td class="text-right num amt-in">${fmtINR(vp.amount)}</td>
+                                  <td class="text-right" style="white-space:nowrap">
+                                    ${!vp.isContra ? `<button type="button" class="btn btn-secondary btn-sm" title="Send WhatsApp receipt" onclick="window.__sendVendorWa('${vp.id}')">💬</button>` : ''}
+                                    <button type="button" class="btn btn-danger-soft btn-sm" title="Undo payment" onclick="window.__deleteVendorPayment('${vp.id}')">×</button>
+                                  </td>
+                                </tr>
+                              `).join('')}
+                            </tbody>
+                          </table>
+                        </div>
+                      ` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
           `;
 
         // Vendor Payment History
@@ -2691,57 +2841,127 @@
         }
 
         // Table
-        document.getElementById('consultTableWrap').innerHTML = filtered.length === 0
-          ? `<div class="empty-state">Abhi koi work entry nahi hai. "+ Add Work" par click karke Ration Card, Aadhaar ya Ayushman Card entry daalein.</div>`
-          : `
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Work Type</th>
-                  <th>Customer</th>
-                  <th>Work Kisko Diya</th>
-                  <th class="text-right">Customer se Liya</th>
-                  <th class="text-right">Samne Dena</th>
-                  <th class="text-right">Net Profit/Loss</th>
-                  <th>Status</th>
-                  <th class="text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${filtered.map(c => {
-                  const p = Number(c.received || 0) - Number(c.cost || 0);
-                  const recAmt = Number(c.received || 0);
-                  const paidAmt = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? recAmt : 0));
-                  const bakiAmt = Math.max(0, recAmt - paidAmt);
-                  const isPaid = bakiAmt <= 0;
-                  const isPart = paidAmt > 0 && bakiAmt > 0;
-                  const stClass = isPaid ? 'badge-emerald' : isPart ? 'badge-amber' : 'badge-rose';
-                  const stText = isPaid ? 'Aa Gaya' : isPart ? `Part (${fmtINR(paidAmt)} / Baki ${fmtINR(bakiAmt)})` : 'Baki';
-                  const cPh = (state.customerPhones && state.customerPhones[c.customer]) || '';
-                  const vPh = (state.vendorPhones && state.vendorPhones[c.vendor || 'Self / Direct']) || '';
-                  return `
-                    <tr>
-                      <td class="num" style="white-space:nowrap">${escHtml(c.date)}</td>
-                      <td><span class="kpi-badge badge-cyan">${escHtml(c.service)}</span><div style="margin-top:3px"><button type="button" class="kpi-badge ${c.workStatus === 'Delivered' ? 'badge-emerald' : c.workStatus === 'Done' ? 'badge-primary' : c.workStatus === 'Process' ? 'badge-amber' : 'badge-violet'}" style="font-size:10px;border:none;cursor:pointer" title="Tap to change work status" onclick="window.__cycleWorkStatus('${c.id}')">${escHtml(c.workStatus || 'New')} ↻</button></div></td>
-                      <td><strong>${escHtml(c.customer)}</strong>${cPh ? `<div style="font-size:10.5px;color:var(--text-muted)">📱 ${escHtml(cPh)}</div>` : ''}<div style="font-size:11px;color:var(--text-muted)">${escHtml(c.note || c.mode)}${c.paidDate ? ` • Paid: ${escHtml(c.paidDate)}` : ''}</div></td>
-                      <td>${escHtml(c.vendor || 'Self / Direct')}${vPh ? `<div style="font-size:10.5px;color:var(--text-muted)">📱 ${escHtml(vPh)}</div>` : ''}</td>
-                      <td class="text-right num">${fmtINR(recAmt)}</td>
-                      <td class="text-right num amt-out">${fmtINR(c.cost)}</td>
-                      <td class="text-right num ${p >= 0 ? 'amt-in' : 'amt-out'}" style="white-space:nowrap">${p >= 0 ? '+' : ''}${fmtINR(p)}</td>
-                      <td><span class="kpi-badge ${stClass}" style="white-space:nowrap">${stText}</span></td>
-                      <td class="text-right" style="white-space:nowrap">
-                        ${!isPaid ? `<button class="btn btn-emerald btn-sm" title="Full ya part payment receive karein" onclick="window.__openCustPay('${c.id}')">₹ Pay</button>` : ''}
-                        <button class="btn btn-secondary btn-sm" title="WhatsApp receipt / reminder bhejein" onclick="window.__sendCustWa('${c.id}')">💬</button>
-                        <button class="btn btn-secondary btn-sm" onclick="window.__editConsult('${c.id}')">Edit</button>
-                        <button class="btn btn-danger-soft btn-sm" onclick="window.__deleteConsult('${c.id}')">Del</button>
-                      </td>
-                    </tr>
-                  `;
-                }).join('')}
-              </tbody>
-            </table>
-          `;
+        if (filtered.length === 0) {
+          document.getElementById('consultTableWrap').innerHTML =
+            `<div class="empty-state">Abhi koi work entry nahi hai. "+ Add Work" par click karke Ration Card, Aadhaar ya Ayushman Card entry daalein.</div>`;
+        } else {
+          // Group filtered entries by customer name
+          const groupsMap = {};
+          filtered.forEach(c => {
+            const name = (c.customer || 'Customer').trim() || 'Customer';
+            if (!groupsMap[name]) {
+              groupsMap[name] = { name, entries: [], latestDate: '', totalRec: 0, totalCost: 0, totalPaid: 0, totalBaki: 0 };
+            }
+            const g = groupsMap[name];
+            g.entries.push(c);
+            if (c.date && c.date > g.latestDate) g.latestDate = c.date;
+            const recAmt = Number(c.received || 0);
+            const paidAmt = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? recAmt : 0));
+            g.totalRec += recAmt;
+            g.totalCost += Number(c.cost || 0);
+            g.totalPaid += paidAmt;
+            g.totalBaki += Math.max(0, recAmt - paidAmt);
+          });
+          const groups = Object.values(groupsMap).sort((a, b) => (b.latestDate || '').localeCompare(a.latestDate || '') || b.totalBaki - a.totalBaki);
+          if (window.__expandedConsultCustomer && !groupsMap[window.__expandedConsultCustomer]) {
+            window.__expandedConsultCustomer = null;
+          }
+          document.getElementById('consultTableWrap').innerHTML = `
+            <div class="cust-acc-list">
+              ${groups.map(g => {
+                const isOpen = window.__expandedConsultCustomer === g.name;
+                const gProfit = g.totalRec - g.totalCost;
+                const cPh = (state.customerPhones && state.customerPhones[g.name]) || '';
+                const safeName = escHtml(g.name).replace(/'/g, "\\'");
+                const linkedVend = findLinkedVendorForCustomer(g.name);
+                const vendBaki = linkedVend ? getVendorTotalBaki(linkedVend) : 0;
+                const custAllBaki = getCustomerTotalBaki(g.name);
+                const cNetPos = custAllBaki - vendBaki;
+                const safeVendName = linkedVend ? escHtml(linkedVend).replace(/'/g, "\\'") : '';
+                return `
+                  <div class="cust-acc-card ${isOpen ? 'open' : ''}">
+                    <button type="button" class="cust-acc-head" onclick="window.__toggleConsultCustomer('${safeName}')">
+                      <div class="cust-acc-left">
+                        <span class="cust-acc-arrow">${isOpen ? '▾' : '▸'}</span>
+                        <div>
+                          <div class="cust-acc-name">${escHtml(g.name)} <span class="kpi-badge badge-primary" style="font-size:10px;margin-left:4px">${g.entries.length} ${g.entries.length === 1 ? 'entry' : 'entries'}</span>${linkedVend ? ` <span class="kpi-badge badge-both" style="font-size:10px;margin-left:3px">Both (C+V)</span>` : ''}</div>
+                          <div class="cust-acc-meta">${cPh ? `📱 ${escHtml(cPh)} • ` : ''}Latest: ${escHtml(g.latestDate || '—')}</div>
+                        </div>
+                      </div>
+                      <div class="cust-acc-stats">
+                        <span class="num">Total: ${fmtINR(g.totalRec)}</span>
+                        <span class="kpi-badge ${g.totalBaki > 0 ? 'badge-rose' : 'badge-emerald'}">Baki: ${fmtINR(g.totalBaki)}</span>
+                        <span class="num ${gProfit >= 0 ? 'amt-in' : 'amt-out'}">${gProfit >= 0 ? '+' : ''}${fmtINR(gProfit)}</span>
+                      </div>
+                    </button>
+                    <div class="cust-acc-body">
+                      ${linkedVend ? `
+                        <div class="mutual-strip">
+                          <div>
+                            <strong>⇄ Mutual Link (${escHtml(linkedVend)}):</strong>
+                            Levana (Cust Baki): <strong style="color:${custAllBaki > 0 ? 'var(--emerald)' : 'var(--text-muted)'}">${fmtINR(custAllBaki)}</strong> •
+                            Devana (Vend Baki): <strong style="color:${vendBaki > 0 ? 'var(--rose)' : 'var(--text-muted)'}">${fmtINR(vendBaki)}</strong> •
+                            Net: <strong style="color:${cNetPos > 0 ? 'var(--emerald)' : cNetPos < 0 ? 'var(--rose)' : 'var(--primary)'}">${cNetPos > 0 ? `${fmtINR(cNetPos)} Levana` : cNetPos < 0 ? `${fmtINR(Math.abs(cNetPos))} Devana` : '₹0 Settled'}</strong>
+                          </div>
+                          ${(custAllBaki > 0 && vendBaki > 0) ? `<button type="button" class="btn btn-primary btn-sm" onclick="window.__openContraSettle('${safeName}','${safeVendName}')">⇄ Mutual Adjust</button>` : ''}
+                        </div>
+                      ` : ''}
+                      <div class="cust-acc-actions-bar">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="window.__printCustomerStatement('${safeName}')">📄 Statement</button>
+                      </div>
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Date</th>
+                            <th>Work</th>
+                            <th>Vendor</th>
+                            <th class="text-right">Liya</th>
+                            <th class="text-right">Cost</th>
+                            <th class="text-right">Profit</th>
+                            <th>Payment</th>
+                            <th class="text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          ${g.entries.map(c => {
+                            const p = Number(c.received || 0) - Number(c.cost || 0);
+                            const recAmt = Number(c.received || 0);
+                            const paidAmt = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? recAmt : 0));
+                            const bakiAmt = Math.max(0, recAmt - paidAmt);
+                            const isPaid = bakiAmt <= 0;
+                            const isPart = paidAmt > 0 && bakiAmt > 0;
+                            const stClass = isPaid ? 'badge-emerald' : isPart ? 'badge-amber' : 'badge-rose';
+                            const stText = isPaid ? 'Aa Gaya' : isPart ? `Part (${fmtINR(paidAmt)} / Baki ${fmtINR(bakiAmt)})` : 'Baki';
+                            const vPh = (state.vendorPhones && state.vendorPhones[c.vendor || 'Self / Direct']) || '';
+                            return `
+                              <tr>
+                                <td class="num" style="white-space:nowrap">${escHtml(c.date)}</td>
+                                <td>
+                                  <span class="kpi-badge badge-cyan">${escHtml(c.service)}</span>
+                                  <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${escHtml(c.note || c.mode)}${c.paidDate ? ` • Paid: ${escHtml(c.paidDate)}` : ''}</div>
+                                </td>
+                                <td>${escHtml(c.vendor || 'Self / Direct')}${vPh ? `<div style="font-size:10.5px;color:var(--text-muted)">📱 ${escHtml(vPh)}</div>` : ''}</td>
+                                <td class="text-right num">${fmtINR(recAmt)}</td>
+                                <td class="text-right num amt-out">${fmtINR(c.cost)}</td>
+                                <td class="text-right num ${p >= 0 ? 'amt-in' : 'amt-out'}" style="white-space:nowrap">${p >= 0 ? '+' : ''}${fmtINR(p)}</td>
+                                <td><span class="kpi-badge ${stClass}" style="white-space:nowrap">${stText}</span></td>
+                                <td class="text-right" style="white-space:nowrap">
+                                  ${!isPaid ? `<button class="btn btn-emerald btn-sm" title="Full ya part payment receive karein" onclick="window.__openCustPay('${c.id}')">₹ Pay</button>` : ''}
+                                  <button class="btn btn-secondary btn-sm" title="WhatsApp receipt / reminder bhejein" onclick="window.__sendCustWa('${c.id}')">💬</button>
+                                  <button class="btn btn-secondary btn-sm" onclick="window.__editConsult('${c.id}')">Edit</button>
+                                  <button class="btn btn-danger-soft btn-sm" onclick="window.__deleteConsult('${c.id}')">Del</button>
+                                </td>
+                              </tr>
+                            `;
+                          }).join('')}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>`;
+        }
       }
 
       // 4. Transactions
@@ -3053,153 +3273,7 @@
         privBtn.addEventListener('click', () => {
           state.privacyBlur = !state.privacyBlur;
           saveState();
-          function applyDarkModeUI() {
-        const on = Boolean(state.darkMode);
-        document.body.classList.toggle('dark-mode', on);
-        const btn = document.getElementById('darkModeToggleBtn');
-        if (btn) btn.textContent = on ? '☀️' : '🌙';
-      }
-      const dmBtn = document.getElementById('darkModeToggleBtn');
-      if (dmBtn) {
-        dmBtn.addEventListener('click', () => {
-          state.darkMode = !state.darkMode;
-          saveState();
-          applyDarkModeUI();
-        });
-      }
-
-      window.__cycleWorkStatus = function (id) {
-        const c = state.consultancyEntries.find(x => x.id === id);
-        if (!c) return;
-        const order = ['New', 'Process', 'Done', 'Delivered'];
-        const nextIdx = (order.indexOf(c.workStatus || 'New') + 1) % order.length;
-        c.workStatus = order[nextIdx];
-        saveState();
-        renderConsultancy();
-        showToast(`${c.customer}: ${c.workStatus}`, 'success');
-      };
-
-      window.__openPrepayLoan = function (loanId) {
-        const l = state.loans.find(x => x.id === loanId);
-        if (!l) return;
-        document.getElementById('ppLoanId').value = l.id;
-        document.getElementById('ppSummaryBox').innerHTML = `<strong>${escHtml(l.name)}</strong> • Current Outstanding: <strong style="color:var(--rose)">${fmtINR(l.outstanding)}</strong>`;
-        document.getElementById('ppDate').value = getNowLocalDate();
-        document.getElementById('ppAmount').value = '';
-        document.getElementById('ppNote').value = '';
-        const opts = [
-          ...state.accounts.map(a => `<option value="ACC:${escHtml(a.id)}">🏦 ${escHtml(a.name)} (${fmtINR(a.balance || 0)})</option>`),
-          `<option value="POCKET_CASH">👛 Pocket Cash (${fmtINR(state.pocketCash || 0)})</option>`,
-          `<option value="DRAWER_CASH">🗄️ Drawer Cash (${fmtINR(state.drawerCash || 0)})</option>`,
-          `<option value="RECORD_ONLY">Record Only (Balance change na ho)</option>`
-        ];
-        document.getElementById('ppSource').innerHTML = opts.join('');
-        if (l.bankAccountId) document.getElementById('ppSource').value = `ACC:${l.bankAccountId}`;
-        openModal('prepayLoanModal');
-      };
-
-      document.getElementById('prepayLoanForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const loanId = document.getElementById('ppLoanId').value;
-        const l = state.loans.find(x => x.id === loanId);
-        if (!l) return;
-        const amt = Math.round(Number(document.getElementById('ppAmount').value || 0));
-        const date = document.getElementById('ppDate').value || getNowLocalDate();
-        const src = document.getElementById('ppSource').value || 'RECORD_ONLY';
-        const note = document.getElementById('ppNote').value.trim();
-        if (amt <= 0) return;
-        if (src !== 'RECORD_ONLY') adjustEndpoint(src, -amt);
-        l.outstanding = Math.max(0, Math.round(Number(l.outstanding || 0) - amt));
-        const bankAccountId = src.startsWith('ACC:') ? src.slice(4) : '';
-        const mode = src === 'POCKET_CASH' ? 'Pocket Cash' : src === 'DRAWER_CASH' ? 'Drawer Cash' : 'Bank Transfer';
-        state.transactions.push({
-          id: uid('tx'),
-          date,
-          type: 'Loan EMI',
-          category: l.name,
-          desc: note ? `${l.name} Pre-Pay: ${note}` : `${l.name} Extra Pre-Payment`,
-          mode,
-          bankAccountId,
-          loanId: l.id,
-          isPrepay: true,
-          amount: amt
-        });
-        saveState(); closeModal('prepayLoanModal'); renderAll();
-        showToast(`${l.name} Pre-Pay ${fmtINR(amt)} done! New Outst.: ${fmtINR(l.outstanding)}`, 'success');
-      });
-
-      function updateSipDueBadge() {
-        const now = new Date();
-        const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-        const dueCount = state.investments.filter(iv =>
-          Number(iv.sip || 0) > 0 &&
-          now.getDate() >= Number(iv.sipDay || 5) &&
-          !state.sipPayments.some(p => p.invId === iv.id && p.month === curYm)
-        ).length;
-        const navBtn = document.querySelector('.nav-btn[data-view="wealth"]');
-        if (navBtn) {
-          navBtn.innerHTML = dueCount > 0 ? `💰 Accounts &amp; Inv <span class="due-dot">${dueCount}</span>` : `💰 Accounts &amp; Inv`;
-        }
-      }
-
-      const _origRenderAll = renderAll;
-      renderAll = function () {
-        _origRenderAll();
-        updateSipDueBadge();
-      };
-
-      applyDarkModeUI();
-      function applyAutoLoanEmis() {
-        const now = new Date();
-        const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-        const todayDay = now.getDate();
-        const posted = [];
-        state.loans.forEach(l => {
-          if (!l.autoEmi) return;
-          const payAmt = Number(l.currentEmi || 0);
-          if (payAmt <= 0 || Number(l.remainingMonths || 0) <= 0) return;
-          const dueDay = Math.min(Math.max(1, Number(l.dueDay || 1)), daysInMonth(ym));
-          if (todayDay < dueDay) return;
-          const alreadyPaid = state.transactions.some(t =>
-            t.type === 'Loan EMI' && t.date && t.date.startsWith(ym) &&
-            ((t.loanId && t.loanId === l.id) || t.category === l.name)
-          );
-          if (alreadyPaid) return;
-          const txDate = `${ym}-${String(dueDay).padStart(2, '0')}`;
-          const tx = {
-            id: uid('tx'),
-            date: txDate,
-            type: 'Loan EMI',
-            category: l.name,
-            desc: `${l.name} Auto-EMI (${fmtMonthName(ym)})`,
-            mode: l.mode || 'Auto-Debit',
-            bankAccountId: l.bankAccountId || '',
-            loanId: l.id,
-            autoPosted: true,
-            amount: payAmt
-          };
-          state.transactions.push(tx);
-          // Deduct from linked bank account or cash
-          const linkedBank = state.accounts.find(a => a.id === l.bankAccountId);
-          if (linkedBank) {
-            linkedBank.balance = Math.round(Number(linkedBank.balance || 0) - payAmt);
-          } else if (l.mode === 'Pocket Cash') {
-            state.pocketCash = Math.round(Number(state.pocketCash || 0) - payAmt);
-          } else if (l.mode === 'Drawer Cash') {
-            state.drawerCash = Math.round(Number(state.drawerCash || 0) - payAmt);
-          }
-          l.outstanding = Math.max(0, Math.round(Number(l.outstanding || 0) - payAmt));
-          l.paidMonths = Math.min(Number(l.tenure || 999), Number(l.paidMonths || 0) + 1);
-          l.remainingMonths = Math.max(0, Number(l.remainingMonths || 0) - 1);
-          posted.push(`${l.name} (-${fmtINR(payAmt)})`);
-        });
-        if (posted.length > 0) {
-          saveState();
-          setTimeout(() => showToast(`Auto-EMI posted: ${posted.join(', ')}`, 'success'), 500);
-        }
-      }
-
-      applyPrivacyUI();
+          applyPrivacyUI();
         });
       }
 
@@ -3575,7 +3649,6 @@
         document.getElementById('cVendor').value = state.vendors[0] || 'Self / Direct';
         document.getElementById('cPayStatus').value = 'Pending';
         document.getElementById('cPaidAmount').value = '';
-        if (document.getElementById('cWorkStatus')) document.getElementById('cWorkStatus').value = 'New';
         applyAutoVendorRate(true);
         openModal('consultModal');
       }
@@ -4224,7 +4297,6 @@
         if (document.getElementById('cVendorPhone')) document.getElementById('cVendorPhone').value = (state.vendorPhones && state.vendorPhones[c.vendor || 'Self / Direct']) || '';
         document.getElementById('cPayStatus').value = c.status === 'Partial' ? 'Partial' : (c.status === 'Pending' || c.status === 'Customer Pending') ? 'Pending' : 'Received';
         document.getElementById('cPaidAmount').value = c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? c.received : 0);
-        if (document.getElementById('cWorkStatus')) document.getElementById('cWorkStatus').value = c.workStatus || 'New';
         document.getElementById('cNote').value = c.note || '';
         updateConsultProfitPreview();
         openModal('consultModal');
@@ -4979,7 +5051,6 @@
           received: Number(document.getElementById('cReceived').value || 0),
           cost: Number(document.getElementById('cCost').value || 0),
           mode: document.getElementById('cMode').value,
-          workStatus: document.getElementById('cWorkStatus') ? document.getElementById('cWorkStatus').value : 'New',
           status: document.getElementById('cPayStatus').value,
           paidAmount: (() => {
             const rec = Number(document.getElementById('cReceived').value || 0);
@@ -5148,6 +5219,522 @@
         });
       });
 
+      function applyDarkModeUI() {
+        const on = Boolean(state.darkMode);
+        document.body.classList.toggle('dark-mode', on);
+        const btn = document.getElementById('darkModeToggleBtn');
+        if (btn) btn.textContent = on ? '☀️' : '🌙';
+      }
+      const dmBtn = document.getElementById('darkModeToggleBtn');
+      if (dmBtn) {
+        dmBtn.addEventListener('click', () => {
+          state.darkMode = !state.darkMode;
+          saveState();
+          applyDarkModeUI();
+        });
+      }
+
+      // ===== v30: Accordions, Mutual Vendor<->Customer Adjust & Account Statements =====
+      window.__expandedConsultCustomer = null;
+      window.__expandedVendor = null;
+
+      window.__toggleConsultCustomer = function (name) {
+        window.__expandedConsultCustomer = (window.__expandedConsultCustomer === name) ? null : name;
+        renderConsultancy();
+      };
+
+      window.__toggleVendor = function (name) {
+        window.__expandedVendor = (window.__expandedVendor === name) ? null : name;
+        renderConsultancy();
+      };
+
+      function normPhone10(p) {
+        const d = String(p || '').replace(/\D/g, '');
+        return d.length >= 10 ? d.slice(-10) : '';
+      }
+
+      function getAllVendorNames() {
+        return Array.from(new Set([
+          ...(state.vendors || []),
+          ...state.consultancyEntries.map(c => c.vendor).filter(Boolean),
+          ...(state.vendorPayments || []).map(p => p.vendor).filter(Boolean)
+        ])).filter(v => v && v !== 'Self / Direct');
+      }
+
+      function getAllCustomerNames() {
+        return Array.from(new Set([
+          ...(state.regularCustomers || []),
+          ...state.consultancyEntries.map(c => c.customer).filter(Boolean)
+        ])).filter(Boolean);
+      }
+
+      function findLinkedVendorForCustomer(custName) {
+        if (!custName) return null;
+        const cLow = custName.trim().toLowerCase();
+        const cPh = normPhone10(state.customerPhones && state.customerPhones[custName]);
+        const vendors = getAllVendorNames();
+        for (const v of vendors) {
+          if (v.trim().toLowerCase() === cLow) return v;
+          const vPh = normPhone10(state.vendorPhones && state.vendorPhones[v]);
+          if (cPh && vPh && cPh === vPh) return v;
+        }
+        return null;
+      }
+
+      function findLinkedCustomerForVendor(vendName) {
+        if (!vendName || vendName === 'Self / Direct') return null;
+        const vLow = vendName.trim().toLowerCase();
+        const vPh = normPhone10(state.vendorPhones && state.vendorPhones[vendName]);
+        const custs = getAllCustomerNames();
+        for (const c of custs) {
+          if (c.trim().toLowerCase() === vLow) return c;
+          const cPh = normPhone10(state.customerPhones && state.customerPhones[c]);
+          if (vPh && cPh && vPh === cPh) return c;
+        }
+        return null;
+      }
+
+      function getCustomerTotalBaki(custName) {
+        return state.consultancyEntries
+          .filter(c => (c.customer || 'Customer').trim() === custName)
+          .reduce((a, c) => {
+            const rec = Number(c.received || 0);
+            const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
+            return a + Math.max(0, rec - paid);
+          }, 0);
+      }
+
+      function getVendorTotalBaki(vendName) {
+        const totalCost = state.consultancyEntries
+          .filter(c => (c.vendor || 'Self / Direct') === vendName)
+          .reduce((a, c) => a + Number(c.cost || 0), 0);
+        const totalPaid = (state.vendorPayments || [])
+          .filter(p => p.vendor === vendName)
+          .reduce((a, p) => a + Number(p.amount || 0), 0);
+        return Math.max(0, totalCost - totalPaid);
+      }
+
+      window.__openContraSettle = function (custName, vendName) {
+        const cBaki = getCustomerTotalBaki(custName);
+        const vBaki = getVendorTotalBaki(vendName);
+        const maxAdj = Math.min(cBaki, vBaki);
+        if (maxAdj <= 0) {
+          showToast('Mutual adjust mate banne side Baki hovu jaruri che.', 'error');
+          return;
+        }
+        document.getElementById('csCustName').value = custName;
+        document.getElementById('csVendName').value = vendName;
+        document.getElementById('csAmount').value = maxAdj;
+        document.getElementById('csAmount').max = maxAdj;
+        document.getElementById('csDate').value = getNowLocalDate();
+        document.getElementById('csNote').value = '';
+        document.getElementById('csSummaryBox').innerHTML =
+          `<div><strong>Customer:</strong> ${escHtml(custName)} (Levana Baki: <strong style="color:var(--emerald)">${fmtINR(cBaki)}</strong>)</div>` +
+          `<div><strong>Vendor:</strong> ${escHtml(vendName)} (Devana Baki: <strong style="color:var(--rose)">${fmtINR(vBaki)}</strong>)</div>` +
+          `<div style="margin-top:4px">Max Mutual Adjust: <strong>${fmtINR(maxAdj)}</strong></div>`;
+        openModal('contraSettleModal');
+      };
+
+      document.getElementById('contraSettleForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const custName = document.getElementById('csCustName').value;
+        const vendName = document.getElementById('csVendName').value;
+        const adjAmt = Math.round(Number(document.getElementById('csAmount').value || 0));
+        const date = document.getElementById('csDate').value || getNowLocalDate();
+        const note = document.getElementById('csNote').value.trim();
+        const cBaki = getCustomerTotalBaki(custName);
+        const vBaki = getVendorTotalBaki(vendName);
+        const maxAdj = Math.min(cBaki, vBaki);
+        if (adjAmt <= 0 || adjAmt > maxAdj) {
+          showToast(`Amount ₹1 se ${fmtINR(maxAdj)} ke beech daalein.`, 'error');
+          return;
+        }
+
+        // 1. Apply against oldest pending Customer works (Zero Cash/Bank change)
+        let rem = adjAmt;
+        const pendingEntries = state.consultancyEntries
+          .filter(c => (c.customer || 'Customer').trim() === custName)
+          .filter(c => {
+            const rec = Number(c.received || 0);
+            const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
+            return rec - paid > 0;
+          })
+          .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.id || '').localeCompare(b.id || ''));
+
+        pendingEntries.forEach(c => {
+          if (rem <= 0) return;
+          const rec = Number(c.received || 0);
+          const paid = Number(c.paidAmount !== undefined ? c.paidAmount : 0);
+          const baki = rec - paid;
+          const applyAmt = Math.min(baki, rem);
+          c.paidAmount = paid + applyAmt;
+          c.paidDate = date;
+          if (!Array.isArray(c.paymentHistory)) c.paymentHistory = [];
+          c.paymentHistory.push({
+            id: uid('cp'),
+            date,
+            amount: applyAmt,
+            mode: 'Mutual Adjust',
+            isContra: true,
+            note: note || `Adjusted against Vendor Baki (${vendName})`
+          });
+          if (c.paidAmount >= rec) c.status = 'Received';
+          else c.status = 'Partial';
+          rem -= applyAmt;
+        });
+
+        // 2. Record matching Vendor Payment as Contra (Zero Cash/Bank change)
+        if (!Array.isArray(state.vendorPayments)) state.vendorPayments = [];
+        state.vendorPayments.push({
+          id: uid('vp'),
+          date,
+          vendor: vendName,
+          amount: adjAmt,
+          sourceLabel: 'Mutual Adjust (Contra)',
+          mode: 'Mutual Adjust',
+          isContra: true,
+          note: note || `Adjusted against Customer Baki (${custName})`
+        });
+
+        saveState();
+        closeModal('contraSettleModal');
+        renderAll();
+        showToast(`Mutual adjust ${fmtINR(adjAmt)} done! (Cash/Bank ₹0 change)`, 'success');
+      });
+
+      function openPrintableStatement(title, htmlBody) {
+        const win = window.open('', '_blank', 'width=860,height=900');
+        if (!win) {
+          showToast('Popup blocked! Browser popup allow karein.', 'error');
+          return;
+        }
+        win.document.write(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>${escHtml(title)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #1f2937; margin: 0; padding: 24px; background: #fff; font-size: 13px; line-height: 1.45; }
+    .toolbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 16px; }
+    .btn { border: 1px solid #1e3a5f; background: #1e3a5f; color: #fff; padding: 8px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 13px; }
+    .btn-sec { background: #fff; color: #1e3a5f; }
+    .hdr { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2.5px solid #1e3a5f; padding-bottom: 12px; margin-bottom: 16px; gap: 16px; }
+    .brand { font-size: 20px; font-weight: 800; color: #1e3a5f; }
+    .sub { color: #4b5563; font-size: 12px; margin-top: 2px; }
+    .doc-title { text-align: right; font-size: 18px; font-weight: 800; color: #1e3a5f; letter-spacing: 0.03em; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; background: #f4f7fb; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; }
+    .meta strong { color: #1e3a5f; }
+    h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #1e3a5f; margin: 18px 0 6px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+    th { background: #1e3a5f; color: #fff; text-align: left; padding: 7px 9px; font-size: 12px; }
+    td { padding: 7px 9px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    tbody tr:nth-child(even) td { background: #f8fafc; }
+    .summary { margin-left: auto; width: 320px; border-collapse: collapse; margin-top: 12px; }
+    .summary td { padding: 6px 10px; border-bottom: 1px solid #e2e8f0; }
+    .summary tr.final td { background: #f4f7fb; border-top: 2px solid #1e3a5f; border-bottom: 2px solid #1e3a5f; font-weight: 800; font-size: 14px; color: #1e3a5f; }
+    .mutual { margin-top: 16px; padding: 10px 14px; background: #f5f3ff; border-left: 4px solid #6d28d9; border-radius: 4px; font-size: 12.5px; }
+    .foot { margin-top: 28px; padding-top: 10px; border-top: 1px solid #cbd5e1; display: flex; justify-content: space-between; font-size: 11px; color: #64748b; }
+    @media print {
+      .toolbar { display: none !important; }
+      body { padding: 10mm 12mm; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button class="btn btn-sec" onclick="window.close()">Close</button>
+    <button class="btn" onclick="window.print()">🖨 Print / Save PDF</button>
+  </div>
+  ${htmlBody}
+  <div class="foot">
+    <span>Generated from Mera Finance &amp; Consultancy Tracker</span>
+    <span>Date: ${escHtml(getNowLocalDate())}</span>
+  </div>
+</body>
+</html>`);
+        win.document.close();
+      }
+
+      window.__printCustomerStatement = function (custName) {
+        const works = state.consultancyEntries
+          .filter(c => (c.customer || 'Customer').trim() === custName)
+          .slice()
+          .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+        const ph = (state.customerPhones && state.customerPhones[custName]) || '';
+        const totalFee = works.reduce((a, c) => a + Number(c.received || 0), 0);
+        const totalPaid = works.reduce((a, c) => a + Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? c.received : 0)), 0);
+        const totalBaki = Math.max(0, totalFee - totalPaid);
+
+        const payRows = [];
+        works.forEach(c => {
+          const hist = Array.isArray(c.paymentHistory) && c.paymentHistory.length > 0
+            ? c.paymentHistory
+            : ((Number(c.paidAmount || 0) > 0) ? [{ date: c.paidDate || c.date, amount: Number(c.paidAmount || 0), mode: c.mode || 'Cash', note: c.service }] : []);
+          hist.forEach(h => payRows.push({ ...h, service: c.service }));
+        });
+        payRows.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+        const linkedVend = findLinkedVendorForCustomer(custName);
+        const vendBaki = linkedVend ? getVendorTotalBaki(linkedVend) : 0;
+        const net = totalBaki - vendBaki;
+
+        const body = `
+          <div class="hdr">
+            <div>
+              <div class="brand">Parmar Consultancy</div>
+              <div class="sub">Customer Account Statement</div>
+            </div>
+            <div class="doc-title">ACCOUNT STATEMENT<div class="sub">Statement Date: ${escHtml(getNowLocalDate())}</div></div>
+          </div>
+          <div class="meta">
+            <div><strong>Customer:</strong> ${escHtml(custName)}${ph ? `<br><strong>Mobile:</strong> ${escHtml(ph)}` : ''}</div>
+            <div style="text-align:right"><strong>Total Works:</strong> ${works.length}<br><strong>Status:</strong> ${totalBaki > 0 ? 'Pending Baki' : 'All Clear'}</div>
+          </div>
+          <h3>Work Details</h3>
+          <table>
+            <thead><tr><th>Date</th><th>Service / Description</th><th class="num">Total Fee</th><th class="num">Paid</th><th class="num">Baki</th></tr></thead>
+            <tbody>
+              ${works.map(c => {
+                const rec = Number(c.received || 0);
+                const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
+                const baki = Math.max(0, rec - paid);
+                return `<tr>
+                  <td style="white-space:nowrap">${escHtml(c.date)}</td>
+                  <td><strong>${escHtml(c.service)}</strong>${c.note ? `<div class="sub">${escHtml(c.note)}</div>` : ''}</td>
+                  <td class="num">${fmtINR(rec)}</td>
+                  <td class="num">${fmtINR(paid)}</td>
+                  <td class="num">${fmtINR(baki)}</td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+          ${payRows.length > 0 ? `
+            <h3>Payment &amp; Adjustment History</h3>
+            <table>
+              <thead><tr><th>Date</th><th>Mode</th><th>Note / Service</th><th class="num">Amount</th></tr></thead>
+              <tbody>
+                ${payRows.map(p => `<tr>
+                  <td style="white-space:nowrap">${escHtml(p.date || '')}</td>
+                  <td>${escHtml(p.mode || 'Cash')}</td>
+                  <td>${escHtml(p.note || p.service || '')}</td>
+                  <td class="num">${fmtINR(p.amount)}</td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          ` : ''}
+          <table class="summary">
+            <tr><td>Total Fee (Liya)</td><td class="num">${fmtINR(totalFee)}</td></tr>
+            <tr><td>Total Paid / Adjusted</td><td class="num">${fmtINR(totalPaid)}</td></tr>
+            <tr class="final"><td>Pending Balance (Baki)</td><td class="num">${fmtINR(totalBaki)}</td></tr>
+          </table>
+          ${linkedVend ? `
+            <div class="mutual">
+              <strong>Mutual Vendor Account (${escHtml(linkedVend)}):</strong>
+              Customer Baki (Levana): <strong>${fmtINR(totalBaki)}</strong> |
+              Vendor Baki (Devana): <strong>${fmtINR(vendBaki)}</strong> |
+              <strong>Net: ${net > 0 ? `${fmtINR(net)} Levana` : net < 0 ? `${fmtINR(Math.abs(net))} Devana` : '₹0 Settled'}</strong>
+            </div>
+          ` : ''}
+        `;
+        openPrintableStatement(`${custName} - Customer Statement`, body);
+      };
+
+      window.__printVendorStatement = function (vendName) {
+        const works = state.consultancyEntries
+          .filter(c => (c.vendor || 'Self / Direct') === vendName)
+          .slice()
+          .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+        const pays = (state.vendorPayments || [])
+          .filter(p => p.vendor === vendName)
+          .slice()
+          .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+        const ph = (state.vendorPhones && state.vendorPhones[vendName]) || '';
+        const totalCost = works.reduce((a, c) => a + Number(c.cost || 0), 0);
+        const totalPaid = pays.reduce((a, p) => a + Number(p.amount || 0), 0);
+        const totalBaki = totalCost - totalPaid;
+
+        const linkedCust = findLinkedCustomerForVendor(vendName);
+        const custBaki = linkedCust ? getCustomerTotalBaki(linkedCust) : 0;
+        const net = custBaki - Math.max(0, totalBaki);
+
+        const body = `
+          <div class="hdr">
+            <div>
+              <div class="brand">Parmar Consultancy</div>
+              <div class="sub">Vendor / Operator Account Statement</div>
+            </div>
+            <div class="doc-title">VENDOR STATEMENT<div class="sub">Statement Date: ${escHtml(getNowLocalDate())}</div></div>
+          </div>
+          <div class="meta">
+            <div><strong>Vendor:</strong> ${escHtml(vendName)}${ph ? `<br><strong>Mobile:</strong> ${escHtml(ph)}` : ''}</div>
+            <div style="text-align:right"><strong>Total Works:</strong> ${works.length}<br><strong>Status:</strong> ${totalBaki > 0 ? 'Baki Payable' : 'Settled'}</div>
+          </div>
+          <h3>Assigned Works</h3>
+          <table>
+            <thead><tr><th>Date</th><th>Customer</th><th>Service / Note</th><th class="num">Vendor Cost</th></tr></thead>
+            <tbody>
+              ${works.length === 0 ? `<tr><td colspan="4" style="text-align:center;color:#64748b">No work entries</td></tr>` : works.map(c => `<tr>
+                <td style="white-space:nowrap">${escHtml(c.date)}</td>
+                <td>${escHtml(c.customer || '—')}</td>
+                <td><strong>${escHtml(c.service)}</strong>${c.note ? `<div class="sub">${escHtml(c.note)}</div>` : ''}</td>
+                <td class="num">${fmtINR(c.cost)}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+          ${pays.length > 0 ? `
+            <h3>Payments &amp; Adjustments</h3>
+            <table>
+              <thead><tr><th>Date</th><th>Mode / Source</th><th>Note</th><th class="num">Amount</th></tr></thead>
+              <tbody>
+                ${pays.map(p => `<tr>
+                  <td style="white-space:nowrap">${escHtml(p.date)}</td>
+                  <td>${escHtml(p.sourceLabel || 'Record Only')}</td>
+                  <td>${escHtml(p.note || '')}</td>
+                  <td class="num">${fmtINR(p.amount)}</td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          ` : ''}
+          <table class="summary">
+            <tr><td>Total Work Cost</td><td class="num">${fmtINR(totalCost)}</td></tr>
+            <tr><td>Total Paid / Adjusted</td><td class="num">${fmtINR(totalPaid)}</td></tr>
+            <tr class="final"><td>Pending Balance (Baki)</td><td class="num">${fmtINR(totalBaki)}</td></tr>
+          </table>
+          ${linkedCust ? `
+            <div class="mutual">
+              <strong>Mutual Customer Account (${escHtml(linkedCust)}):</strong>
+              Customer Baki (Levana): <strong>${fmtINR(custBaki)}</strong> |
+              Vendor Baki (Devana): <strong>${fmtINR(Math.max(0, totalBaki))}</strong> |
+              <strong>Net: ${net > 0 ? `${fmtINR(net)} Levana` : net < 0 ? `${fmtINR(Math.abs(net))} Devana` : '₹0 Settled'}</strong>
+            </div>
+          ` : ''}
+        `;
+        openPrintableStatement(`${vendName} - Vendor Statement`, body);
+      };
+
+      window.__openPrepayLoan = function (loanId) {
+        const l = state.loans.find(x => x.id === loanId);
+        if (!l) return;
+        document.getElementById('ppLoanId').value = l.id;
+        document.getElementById('ppSummaryBox').innerHTML = `<strong>${escHtml(l.name)}</strong> • Current Outstanding: <strong style="color:var(--rose)">${fmtINR(l.outstanding)}</strong>`;
+        document.getElementById('ppDate').value = getNowLocalDate();
+        document.getElementById('ppAmount').value = '';
+        document.getElementById('ppNote').value = '';
+        const opts = [
+          ...state.accounts.map(a => `<option value="ACC:${escHtml(a.id)}">🏦 ${escHtml(a.name)} (${fmtINR(a.balance || 0)})</option>`),
+          `<option value="POCKET_CASH">👛 Pocket Cash (${fmtINR(state.pocketCash || 0)})</option>`,
+          `<option value="DRAWER_CASH">🗄️ Drawer Cash (${fmtINR(state.drawerCash || 0)})</option>`,
+          `<option value="RECORD_ONLY">Record Only (Balance change na ho)</option>`
+        ];
+        document.getElementById('ppSource').innerHTML = opts.join('');
+        if (l.bankAccountId) document.getElementById('ppSource').value = `ACC:${l.bankAccountId}`;
+        openModal('prepayLoanModal');
+      };
+
+      document.getElementById('prepayLoanForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const loanId = document.getElementById('ppLoanId').value;
+        const l = state.loans.find(x => x.id === loanId);
+        if (!l) return;
+        const amt = Math.round(Number(document.getElementById('ppAmount').value || 0));
+        const date = document.getElementById('ppDate').value || getNowLocalDate();
+        const src = document.getElementById('ppSource').value || 'RECORD_ONLY';
+        const note = document.getElementById('ppNote').value.trim();
+        if (amt <= 0) return;
+        if (src !== 'RECORD_ONLY') adjustEndpoint(src, -amt);
+        l.outstanding = Math.max(0, Math.round(Number(l.outstanding || 0) - amt));
+        const bankAccountId = src.startsWith('ACC:') ? src.slice(4) : '';
+        const mode = src === 'POCKET_CASH' ? 'Pocket Cash' : src === 'DRAWER_CASH' ? 'Drawer Cash' : 'Bank Transfer';
+        state.transactions.push({
+          id: uid('tx'),
+          date,
+          type: 'Loan EMI',
+          category: l.name,
+          desc: note ? `${l.name} Pre-Pay: ${note}` : `${l.name} Extra Pre-Payment`,
+          mode,
+          bankAccountId,
+          loanId: l.id,
+          isPrepay: true,
+          amount: amt
+        });
+        saveState(); closeModal('prepayLoanModal'); renderAll();
+        showToast(`${l.name} Pre-Pay ${fmtINR(amt)} done! New Outst.: ${fmtINR(l.outstanding)}`, 'success');
+      });
+
+      function updateSipDueBadge() {
+        const now = new Date();
+        const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const dueCount = state.investments.filter(iv =>
+          Number(iv.sip || 0) > 0 &&
+          now.getDate() >= Number(iv.sipDay || 5) &&
+          !state.sipPayments.some(p => p.invId === iv.id && p.month === curYm)
+        ).length;
+        const navBtn = document.querySelector('.nav-btn[data-view="wealth"]');
+        if (navBtn) {
+          navBtn.innerHTML = dueCount > 0 ? `💰 Accounts &amp; Inv <span class="due-dot">${dueCount}</span>` : `💰 Accounts &amp; Inv`;
+        }
+      }
+
+      const _origRenderAll = renderAll;
+      renderAll = function () {
+        _origRenderAll();
+        updateSipDueBadge();
+      };
+
+      applyDarkModeUI();
+      function applyAutoLoanEmis() {
+        const now = new Date();
+        const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        const todayDay = now.getDate();
+        const posted = [];
+        state.loans.forEach(l => {
+          if (!l.autoEmi) return;
+          const payAmt = Number(l.currentEmi || 0);
+          if (payAmt <= 0 || Number(l.remainingMonths || 0) <= 0) return;
+          const dueDay = Math.min(Math.max(1, Number(l.dueDay || 1)), daysInMonth(ym));
+          if (todayDay < dueDay) return;
+          const alreadyPaid = state.transactions.some(t =>
+            t.type === 'Loan EMI' && t.date && t.date.startsWith(ym) &&
+            ((t.loanId && t.loanId === l.id) || t.category === l.name)
+          );
+          if (alreadyPaid) return;
+          const txDate = `${ym}-${String(dueDay).padStart(2, '0')}`;
+          const tx = {
+            id: uid('tx'),
+            date: txDate,
+            type: 'Loan EMI',
+            category: l.name,
+            desc: `${l.name} Auto-EMI (${fmtMonthName(ym)})`,
+            mode: l.mode || 'Auto-Debit',
+            bankAccountId: l.bankAccountId || '',
+            loanId: l.id,
+            autoPosted: true,
+            amount: payAmt
+          };
+          state.transactions.push(tx);
+          // Deduct from linked bank account or cash
+          const linkedBank = state.accounts.find(a => a.id === l.bankAccountId);
+          if (linkedBank) {
+            linkedBank.balance = Math.round(Number(linkedBank.balance || 0) - payAmt);
+          } else if (l.mode === 'Pocket Cash') {
+            state.pocketCash = Math.round(Number(state.pocketCash || 0) - payAmt);
+          } else if (l.mode === 'Drawer Cash') {
+            state.drawerCash = Math.round(Number(state.drawerCash || 0) - payAmt);
+          }
+          l.outstanding = Math.max(0, Math.round(Number(l.outstanding || 0) - payAmt));
+          l.paidMonths = Math.min(Number(l.tenure || 999), Number(l.paidMonths || 0) + 1);
+          l.remainingMonths = Math.max(0, Number(l.remainingMonths || 0) - 1);
+          posted.push(`${l.name} (-${fmtINR(payAmt)})`);
+        });
+        if (posted.length > 0) {
+          saveState();
+          setTimeout(() => showToast(`Auto-EMI posted: ${posted.join(', ')}`, 'success'), 500);
+        }
+      }
+
+      applyDarkModeUI();
       applyPrivacyUI();
       applyMonthlyLoanInterest();
       applyAutoLoanEmis();
