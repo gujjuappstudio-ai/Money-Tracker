@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v33 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v35 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -678,7 +678,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v33</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v35</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -1276,6 +1276,10 @@
           <label class="form-label" for="cPaidAmount">Customer ne Abhi Kitna Diya (₹)</label>
           <input type="number" id="cPaidAmount" class="input" min="0" step="1" placeholder="Auto (Full ya 0)" />
         </div>
+        <div class="form-field full" id="cDestWrap" style="display:none">
+          <label class="form-label" for="cDest">Kis Account / Cash mein Aaya? (Auto-Add)</label>
+          <select id="cDest" class="select"></select>
+        </div>
         <div class="form-field full">
           <label class="form-label" for="cNote">Notes (Optional)</label>
           <input type="text" id="cNote" class="input" placeholder="e.g. New card, name correction, KYC..." />
@@ -1699,6 +1703,59 @@
 
 
   <!-- Loan Pre-Payment Modal -->
+  <div class="modal-backdrop" id="custBulkPayModal">
+    <div class="modal" style="max-width:460px">
+      <div class="modal-head">
+        <h3>₹ Pay Total Customer Baki</h3>
+        <button class="btn btn-secondary btn-sm" data-close="custBulkPayModal">✕</button>
+      </div>
+      <form id="custBulkPayForm" class="form-grid">
+        <input type="hidden" id="cbpCustName" />
+        <div class="form-field full" id="cbpSummaryBox" style="background:var(--primary-soft);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.5"></div>
+        <div class="form-field">
+          <label class="form-label" for="cbpAmount">Amount Received (₹)</label>
+          <input type="number" id="cbpAmount" class="input" min="1" step="1" required />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="cbpDate">Payment Date</label>
+          <input type="date" id="cbpDate" class="input" required />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="cbpMode">Payment Mode</label>
+          <select id="cbpMode" class="select">
+            <option value="UPI">UPI</option>
+            <option value="Cash">Cash</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="cbpPhone">Customer Mobile</label>
+          <input type="tel" id="cbpPhone" class="input" placeholder="10-digit WhatsApp" maxlength="15" />
+        </div>
+        <div class="form-field full">
+          <label class="form-label" for="cbpDest">Kis Account / Cash mein Aaya? (Auto-Add)</label>
+          <select id="cbpDest" class="select"></select>
+        </div>
+        <div class="form-field full">
+          <label class="settle-only-box" for="cbpSettleOnly">
+            <input type="checkbox" id="cbpSettleOnly" />
+            <span><strong>Settle Only (Kyay Add Na Thay)</strong><br><span style="color:var(--text-muted);font-size:11px">Bank, Cash, Transactions ke Income ma ₹0 effect. Khali Customer ni total Baki settle thase.</span></span>
+          </label>
+        </div>
+        <div class="form-field full">
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer">
+            <input type="checkbox" id="cbpSendWa" checked />
+            <span>Save ke baad WhatsApp payment receipt bhejein</span>
+          </label>
+        </div>
+        <div class="modal-foot form-field full" style="flex-direction:row">
+          <button type="button" class="btn btn-secondary" data-close="custBulkPayModal">Cancel</button>
+          <button type="submit" class="btn btn-emerald">Save Total Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="vendorOpeningModal">
     <div class="modal" style="max-width:430px">
       <div class="modal-head">
@@ -2844,27 +2901,49 @@
 
         // Weekly Payment Reminders (All-Time pending grouped by customer, 7-day cadence)
         const todayMs = new Date(getNowLocalDate() + 'T00:00:00').getTime();
+        // Track latest payment & reminder date across ALL entries of each customer
+        const custActivityMap = {};
+        state.consultancyEntries.forEach(c => {
+          const nm = (c.customer || 'Customer').trim() || 'Customer';
+          if (!custActivityMap[nm]) custActivityMap[nm] = { lastPay: '', lastRem: '' };
+          if (c.lastReminderDate && c.lastReminderDate > custActivityMap[nm].lastRem) {
+            custActivityMap[nm].lastRem = c.lastReminderDate;
+          }
+          if (c.paidDate && c.paidDate > custActivityMap[nm].lastPay) {
+            custActivityMap[nm].lastPay = c.paidDate;
+          }
+          if (Array.isArray(c.paymentHistory)) {
+            c.paymentHistory.forEach(p => {
+              if (p && p.date && p.date > custActivityMap[nm].lastPay) {
+                custActivityMap[nm].lastPay = p.date;
+              }
+            });
+          }
+        });
+
         const dueMap = {};
         state.consultancyEntries.forEach(c => {
           const rec = Number(c.received || 0);
           const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
           const baki = Math.max(0, rec - paid);
           if (baki <= 0) return;
-          const name = c.customer || 'Customer';
-          if (!dueMap[name]) dueMap[name] = { name, totalBaki: 0, count: 0, lastRem: '', oldestDate: c.date };
+          const name = (c.customer || 'Customer').trim() || 'Customer';
+          const act = custActivityMap[name] || { lastPay: '', lastRem: '' };
+          if (!dueMap[name]) dueMap[name] = { name, totalBaki: 0, count: 0, lastRem: act.lastRem, lastPay: act.lastPay, oldestDate: c.date };
           dueMap[name].totalBaki += baki;
           dueMap[name].count += 1;
-          if (c.lastReminderDate && (!dueMap[name].lastRem || c.lastReminderDate > dueMap[name].lastRem)) {
-            dueMap[name].lastRem = c.lastReminderDate;
-          }
-          if (c.date && c.date < dueMap[name].oldestDate) dueMap[name].oldestDate = c.date;
+          if (c.date && (!dueMap[name].oldestDate || c.date < dueMap[name].oldestDate)) dueMap[name].oldestDate = c.date;
         });
         const remList = Object.values(dueMap).map(r => {
-          const baseDate = r.lastRem || r.oldestDate || getNowLocalDate();
+          const hasActivity = Boolean(r.lastRem || r.lastPay);
+          const baseDate = (r.lastPay && r.lastRem)
+            ? (r.lastPay >= r.lastRem ? r.lastPay : r.lastRem)
+            : (r.lastPay || r.lastRem || r.oldestDate || getNowLocalDate());
+          const baseKind = (r.lastPay && (!r.lastRem || r.lastPay >= r.lastRem)) ? 'Paid' : 'Sent';
           const diffDays = Math.floor((todayMs - new Date(baseDate + 'T00:00:00').getTime()) / 86400000);
-          const isDue = !r.lastRem || diffDays >= 7;
-          const nextIn = r.lastRem ? Math.max(0, 7 - diffDays) : 0;
-          return { ...r, diffDays, isDue, nextIn };
+          const isDue = !hasActivity || diffDays >= 7;
+          const nextIn = hasActivity ? Math.max(0, 7 - diffDays) : 0;
+          return { ...r, diffDays, isDue, nextIn, hasActivity, baseKind };
         }).sort((a, b) => (b.isDue - a.isDue) || (b.totalBaki - a.totalBaki));
 
         const dueNowCount = remList.filter(r => r.isDue).length;
@@ -2884,8 +2963,8 @@
                   ${remList.map(r => {
                     const ph = (state.customerPhones && state.customerPhones[r.name]) || '';
                     const badge = r.isDue
-                      ? `<span class="kpi-badge badge-rose">${r.lastRem ? `Due (${r.diffDays}d ago)` : 'Due Now'}</span>`
-                      : `<span class="kpi-badge badge-emerald">Sent • Next in ${r.nextIn}d</span>`;
+                      ? `<span class="kpi-badge badge-rose">${r.hasActivity ? `Due (${r.diffDays}d ago)` : 'Due Now'}</span>`
+                      : `<span class="kpi-badge badge-emerald">${r.baseKind} • Next in ${r.nextIn}d</span>`;
                     return `
                       <tr>
                         <td><strong>${escHtml(r.name)}</strong>${ph ? `<div style="font-size:10.5px;color:var(--text-muted)">📱 ${escHtml(ph)}</div>` : ''}</td>
@@ -2970,6 +3049,7 @@
                         </div>
                       ` : ''}
                       <div class="cust-acc-actions-bar">
+                        ${custAllBaki > 0 ? `<button type="button" class="btn btn-emerald btn-sm" onclick="window.__openCustBulkPay('${safeName}')">₹ Pay Total (${fmtINR(custAllBaki)})</button>` : ''}
                         <button type="button" class="btn btn-secondary btn-sm" onclick="window.__printCustomerStatement('${safeName}')">📄 Statement</button>
                       </div>
                       <table>
@@ -3704,6 +3784,44 @@
         }
       };
 
+      function populateConsultDest(isEdit = false, defaultVal = null) {
+        const sel = document.getElementById('cDest');
+        if (!sel) return;
+        sel.innerHTML = [
+          ...state.accounts.map(a => `<option value="ACC:${escHtml(a.id)}">🏦 ${escHtml(a.name)} (${fmtINR(a.balance || 0)})</option>`),
+          `<option value="POCKET_CASH">👛 Pocket Cash (${fmtINR(state.pocketCash || 0)})</option>`,
+          `<option value="DRAWER_CASH">🗄️ Drawer Cash (${fmtINR(state.drawerCash || 0)})</option>`,
+          `<option value="RECORD_ONLY">Record Only (Balance change na ho)</option>`
+        ].join('');
+        if (defaultVal) {
+          sel.value = defaultVal;
+        } else if (isEdit) {
+          sel.value = 'RECORD_ONLY';
+        } else {
+          const mode = document.getElementById('cMode') ? document.getElementById('cMode').value : 'UPI';
+          sel.value = (mode === 'Cash') ? 'POCKET_CASH' : (state.accounts[0] ? `ACC:${state.accounts[0].id}` : 'RECORD_ONLY');
+        }
+      }
+      function syncConsultDestVisibility() {
+        const wrap = document.getElementById('cDestWrap');
+        if (!wrap) return;
+        const st = document.getElementById('cPayStatus') ? document.getElementById('cPayStatus').value : 'Pending';
+        const rawPaid = document.getElementById('cPaidAmount') ? Number(document.getElementById('cPaidAmount').value || 0) : 0;
+        wrap.style.display = (st === 'Received' || st === 'Partial' || rawPaid > 0) ? '' : 'none';
+      }
+      if (document.getElementById('cPayStatus')) {
+        document.getElementById('cPayStatus').addEventListener('change', syncConsultDestVisibility);
+      }
+      if (document.getElementById('cPaidAmount')) {
+        document.getElementById('cPaidAmount').addEventListener('input', syncConsultDestVisibility);
+      }
+      if (document.getElementById('cMode')) {
+        document.getElementById('cMode').addEventListener('change', () => {
+          const isEdit = Boolean(document.getElementById('cId') && document.getElementById('cId').value);
+          if (!isEdit) populateConsultDest(false);
+        });
+      }
+
       function openAddConsultModal(defaultDate = null) {
         document.getElementById('consultModalTitle').textContent = 'Add Consultancy Work';
         document.getElementById('consultForm').reset();
@@ -3714,6 +3832,8 @@
         document.getElementById('cVendor').value = state.vendors[0] || 'Self / Direct';
         document.getElementById('cPayStatus').value = 'Pending';
         document.getElementById('cPaidAmount').value = '';
+        populateConsultDest(false);
+        syncConsultDestVisibility();
         applyAutoVendorRate(true);
         openModal('consultModal');
       }
@@ -4384,6 +4504,8 @@
         document.getElementById('cPayStatus').value = c.status === 'Partial' ? 'Partial' : (c.status === 'Pending' || c.status === 'Customer Pending') ? 'Pending' : 'Received';
         document.getElementById('cPaidAmount').value = c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? c.received : 0);
         document.getElementById('cNote').value = c.note || '';
+        populateConsultDest(true, 'RECORD_ONLY');
+        syncConsultDestVisibility();
         updateConsultProfitPreview();
         openModal('consultModal');
       };
@@ -5161,16 +5283,26 @@
         if (entry.vendor && !state.vendors.includes(entry.vendor)) {
           state.vendors.push(entry.vendor);
         }
+        const cDest = document.getElementById('cDest') ? document.getElementById('cDest').value : 'RECORD_ONLY';
         if (id) {
           const idx = state.consultancyEntries.findIndex(x => x.id === id);
           if (idx >= 0) {
             const prev = state.consultancyEntries[idx];
+            const prevPaid = Number(prev.paidAmount || 0);
             if (prev.lastReminderDate) entry.lastReminderDate = prev.lastReminderDate;
-            if (Array.isArray(prev.paymentHistory) && prev.paymentHistory.length > 0 && entry.paidAmount === Number(prev.paidAmount || 0)) {
-              entry.paymentHistory = prev.paymentHistory;
+            if (Array.isArray(prev.paymentHistory) && prev.paymentHistory.length > 0) {
+              entry.paymentHistory = prev.paymentHistory.slice();
+            }
+            const deltaPaid = Math.round(entry.paidAmount - prevPaid);
+            if (deltaPaid > 0 && cDest && cDest !== 'RECORD_ONLY') {
+              adjustEndpoint(cDest, deltaPaid);
+              if (!Array.isArray(entry.paymentHistory)) {
+                entry.paymentHistory = prevPaid > 0 ? [{ id: uid('cp'), date: prev.paidDate || prev.date || entry.date, amount: prevPaid, mode: prev.mode || entry.mode, dest: 'RECORD_ONLY' }] : [];
+              }
+              entry.paymentHistory.push({ id: uid('cp'), date: getNowLocalDate(), amount: deltaPaid, mode: entry.mode, dest: cDest });
             }
             if (entry.paidAmount > 0) {
-              entry.paidDate = prev.paidDate || entry.date;
+              entry.paidDate = (deltaPaid > 0 ? getNowLocalDate() : (prev.paidDate || entry.date));
             } else {
               entry.paidDate = '';
             }
@@ -5178,9 +5310,15 @@
           }
           showToast('Work entry updated!', 'success');
         } else {
-          if (entry.paidAmount > 0) entry.paidDate = entry.date;
+          if (entry.paidAmount > 0) {
+            entry.paidDate = entry.date;
+            if (cDest && cDest !== 'RECORD_ONLY') {
+              adjustEndpoint(cDest, Math.round(entry.paidAmount));
+            }
+            entry.paymentHistory = [{ id: uid('cp'), date: entry.date, amount: entry.paidAmount, mode: entry.mode, dest: cDest }];
+          }
           state.consultancyEntries.push(entry);
-          showToast('Consultancy work saved!', 'success');
+          showToast(entry.paidAmount > 0 && cDest !== 'RECORD_ONLY' ? `Work saved + ${fmtINR(entry.paidAmount)} balance ma auto-add thayu!` : 'Consultancy work saved!', 'success');
         }
         selectedDate = entry.date; selectedMonth = entry.date.slice(0, 7);
         saveState(); closeModal('consultModal'); renderAll();
@@ -5365,6 +5503,136 @@
       };
 
       // ===== v32: Vendor Opening Baki (Pahela No Hisab) =====
+      // ===== v35: Customer Total Baki Bulk Payment (FIFO) =====
+      const cbpSo = document.getElementById('cbpSettleOnly');
+      if (cbpSo) {
+        cbpSo.addEventListener('change', () => {
+          const wa = document.getElementById('cbpSendWa');
+          if (cbpSo.checked && wa) wa.checked = false;
+        });
+      }
+
+      window.__openCustBulkPay = function (custName) {
+        const totalBaki = getCustomerTotalBaki(custName);
+        if (totalBaki <= 0) { showToast('Is customer ka koi Baki nahi hai!', 'success'); return; }
+        const pendCount = state.consultancyEntries.filter(c => {
+          if ((c.customer || 'Customer').trim() !== custName) return false;
+          const rec = Number(c.received || 0);
+          const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
+          return rec - paid > 0;
+        }).length;
+        document.getElementById('cbpCustName').value = custName;
+        document.getElementById('cbpAmount').value = Math.round(totalBaki);
+        document.getElementById('cbpAmount').max = Math.round(totalBaki);
+        document.getElementById('cbpDate').value = getNowLocalDate();
+        document.getElementById('cbpMode').value = 'UPI';
+        document.getElementById('cbpPhone').value = (state.customerPhones && state.customerPhones[custName]) || '';
+        document.getElementById('cbpSettleOnly').checked = false;
+        document.getElementById('cbpSendWa').checked = true;
+        const destSel = document.getElementById('cbpDest');
+        destSel.innerHTML = [
+          ...state.accounts.map(a => `<option value="ACC:${escHtml(a.id)}">🏦 ${escHtml(a.name)} (${fmtINR(a.balance || 0)})</option>`),
+          `<option value="POCKET_CASH">👛 Pocket Cash (${fmtINR(state.pocketCash || 0)})</option>`,
+          `<option value="DRAWER_CASH">🗄️ Drawer Cash (${fmtINR(state.drawerCash || 0)})</option>`,
+          `<option value="RECORD_ONLY">Record Only (Balance change na ho)</option>`
+        ].join('');
+        destSel.value = state.accounts[0] ? `ACC:${state.accounts[0].id}` : 'RECORD_ONLY';
+        document.getElementById('cbpSummaryBox').innerHTML =
+          `<strong>${escHtml(custName)}</strong> • Pending Entries: <strong>${pendCount}</strong> • Total Baki: <strong style="color:var(--rose)">${fmtINR(totalBaki)}</strong><br>` +
+          `<span style="font-size:11.5px;color:var(--text-muted)">Payment automatic sabse juni (oldest) entry se adjust hoga.</span>`;
+        openModal('custBulkPayModal');
+      };
+
+      document.getElementById('custBulkPayModeSync') || document.getElementById('cbpMode').addEventListener('change', () => {
+        const mode = document.getElementById('cbpMode').value;
+        const destSel = document.getElementById('cbpDest');
+        if (destSel) destSel.value = (mode === 'Cash') ? 'POCKET_CASH' : (state.accounts[0] ? `ACC:${state.accounts[0].id}` : 'RECORD_ONLY');
+      });
+
+      document.getElementById('custBulkPayForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const custName = document.getElementById('cbpCustName').value;
+        const totalBaki = getCustomerTotalBaki(custName);
+        const amt = Math.round(Number(document.getElementById('cbpAmount').value || 0));
+        const date = document.getElementById('cbpDate').value || getNowLocalDate();
+        const mode = document.getElementById('cbpMode').value || 'UPI';
+        const phone = document.getElementById('cbpPhone').value.trim();
+        const settleOnly = Boolean(document.getElementById('cbpSettleOnly').checked);
+        const dest = settleOnly ? 'SETTLE_ONLY' : (document.getElementById('cbpDest').value || 'RECORD_ONLY');
+        if (amt <= 0 || amt > Math.round(totalBaki)) {
+          showToast(`Amount ₹1 se ${fmtINR(totalBaki)} ke beech daalein`, 'error');
+          return;
+        }
+        if (phone && custName) state.customerPhones[custName] = phone;
+
+        // 1. FIFO allocation across oldest pending works
+        let rem = amt;
+        const pendingEntries = state.consultancyEntries
+          .filter(c => (c.customer || 'Customer').trim() === custName)
+          .filter(c => {
+            const rec = Number(c.received || 0);
+            const paid = Number(c.paidAmount !== undefined ? c.paidAmount : (c.status === 'Received' ? rec : 0));
+            return rec - paid > 0;
+          })
+          .sort((a, b) => (a.date || '').localeCompare(b.date || '') || (a.id || '').localeCompare(b.id || ''));
+
+        let lastTouchedId = '';
+        pendingEntries.forEach(c => {
+          if (rem <= 0) return;
+          const rec = Number(c.received || 0);
+          const prevPaid = Number(c.paidAmount !== undefined ? c.paidAmount : 0);
+          const baki = Math.max(0, rec - prevPaid);
+          const applyAmt = Math.min(baki, rem);
+          if (!Array.isArray(c.paymentHistory)) {
+            c.paymentHistory = prevPaid > 0 ? [{ id: uid('cp'), date: c.paidDate || c.date || date, amount: prevPaid, mode: c.mode || 'UPI', dest: 'RECORD_ONLY' }] : [];
+          }
+          c.paymentHistory.push({
+            id: uid('cp'),
+            date,
+            amount: applyAmt,
+            mode: settleOnly ? 'Settle Only' : mode,
+            dest,
+            skipTx: settleOnly,
+            note: settleOnly ? 'Total Baki Settled (₹0 effect)' : 'Total Baki Payment'
+          });
+          c.paidAmount = prevPaid + applyAmt;
+          c.paidDate = date;
+          if (!settleOnly) c.mode = mode;
+          c.status = c.paidAmount >= rec ? 'Received' : 'Partial';
+          lastTouchedId = c.id;
+          rem -= applyAmt;
+        });
+
+        // 2. Single balance update (zero double-add!)
+        if (!settleOnly && dest && dest !== 'RECORD_ONLY') {
+          adjustEndpoint(dest, amt);
+        }
+
+        const newRemBaki = getCustomerTotalBaki(custName);
+        saveState();
+        closeModal('custBulkPayModal');
+        renderAll();
+        showToast(
+          settleOnly
+            ? `${custName}: ${fmtINR(amt)} total Baki settle thayi (₹0 cash/bank effect)`
+            : `${custName} se ${fmtINR(amt)} save thayu! Remaining Baki: ${fmtINR(newRemBaki)}`,
+          'success'
+        );
+
+        if (!settleOnly && document.getElementById('cbpSendWa').checked && lastTouchedId) {
+          withUnmaskedINR(() => {
+            const ph = (state.customerPhones && state.customerPhones[custName]) || '';
+            const cleanPh = ph.replace(/\D/g, '');
+            const biz = state.consultancyName || 'Parmar Consultancy';
+            const msg = `Namaste ${custName},\n\n*${biz} — Payment Receipt*\n- Date: ${date}\n- Amount Received: *${fmtINR(amt)}* (${mode})\n- Remaining Total Baki: *${fmtINR(newRemBaki)}*\n\nThank you!`;
+            const url = cleanPh.length >= 10
+              ? `https://wa.me/${cleanPh.length === 10 ? '91' + cleanPh : cleanPh}?text=${encodeURIComponent(msg)}`
+              : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+            window.open(url, '_blank');
+          });
+        }
+      });
+
       window.__openVendorOpening = function (vendName) {
         const cur = getVendorOpening(vendName);
         const note = getVendorOpeningNote(vendName);
