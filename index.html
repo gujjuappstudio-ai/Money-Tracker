@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v41 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v42 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -856,7 +856,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v41</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v42</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -3985,8 +3985,9 @@
         const svName = document.getElementById('cService').value;
         const hint = document.getElementById('cAutoRateHint');
         const rate = getVendorFixRate(vName, svName);
-        if (!vName || vName === 'Self / Direct') {
-          if (force) document.getElementById('cCost').value = 0;
+        const _vNorm = String(vName || '').trim().toLowerCase();
+        if (!_vNorm || _vNorm === 'self / direct' || _vNorm === 'self') {
+          document.getElementById('cCost').value = 0;
           hint.textContent = 'Self / Direct: Vendor cost set to ₹0';
         } else if (rate) {
           if (force) document.getElementById('cCost').value = rate.price;
@@ -4084,7 +4085,8 @@
         document.getElementById('cId').value = '';
         document.getElementById('cDate').value = defaultDate || selectedDate;
         populateConsultServiceDropdown(state.consultancyServices[0] || 'Ration Card');
-        document.getElementById('cVendor').value = state.vendors[0] || 'Self / Direct';
+        document.getElementById('cVendor').value = 'Self / Direct';
+        if (document.getElementById('cVendorPhone')) document.getElementById('cVendorPhone').value = '';
         document.getElementById('cPayStatus').value = 'Pending';
         document.getElementById('cPaidAmount').value = '';
         populateConsultDest(false);
@@ -5458,7 +5460,13 @@
         const val = e.target.value;
         const inp = document.getElementById('cVendor');
         if (val === '__NEW__') { inp.value = ''; inp.focus(); }
-        else if (val) { inp.value = val; if (document.getElementById('cVendorPhone')) document.getElementById('cVendorPhone').value = (state.vendorPhones && state.vendorPhones[val]) || ''; applyAutoVendorRate(true); }
+        else if (val) {
+          inp.value = val;
+          const isSelf = String(val).trim().toLowerCase() === 'self / direct' || String(val).trim().toLowerCase() === 'self';
+          if (document.getElementById('cVendorPhone')) document.getElementById('cVendorPhone').value = isSelf ? '' : ((state.vendorPhones && state.vendorPhones[val]) || '');
+          if (isSelf) document.getElementById('cCost').value = 0;
+          applyAutoVendorRate(true);
+        }
       });
 
       document.getElementById('cVendor').addEventListener('change', () => applyAutoVendorRate(true));
