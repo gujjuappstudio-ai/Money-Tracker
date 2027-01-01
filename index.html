@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v43 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v44 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -920,6 +920,76 @@
     }
     body.dark-mode .v43-liquid-pill { background: rgba(16, 185, 129, 0.18); color: #34d399; }
     @media print { .v43-zoom-backdrop, .v43-zoom-hint { display: none !important; } }
+
+    /* === v44: Responsive Desktop vs Mobile Navigation & Layout === */
+    @media (min-width: 900px) {
+      /* Desktop / Laptop: show full 6-tab top navigation bar, hide mobile bottom dock */
+      .nav-tabs {
+        display: flex !important;
+        position: sticky;
+        top: 8px;
+        z-index: 60;
+        background: rgba(255, 255, 255, 0.90) !important;
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border: 1px solid var(--border) !important;
+        border-radius: 16px !important;
+        padding: 6px !important;
+        gap: 6px !important;
+        margin-bottom: 16px !important;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06) !important;
+      }
+      body.dark-mode .nav-tabs {
+        background: rgba(19, 28, 49, 0.90) !important;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35) !important;
+      }
+      .nav-btn {
+        flex: 1;
+        min-width: 0 !important;
+        padding: 9px 12px !important;
+        border-radius: 11px !important;
+        font-size: 13px !important;
+      }
+      .fintech-dock-wrap, .fd-sheet, .fd-sheet-backdrop { display: none !important; }
+      body { padding-bottom: 32px !important; }
+      .toast-container { bottom: 20px !important; }
+      .app-shell { max-width: 1280px !important; margin: 0 auto !important; padding: 14px 22px 24px !important; }
+      .desktop-add-btn { display: inline-flex !important; }
+      .mobile-fab { display: none !important; }
+      .quick-menu {
+        display: grid !important;
+        grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+      }
+    }
+
+    @media (max-width: 899px) {
+      /* Mobile / Tablet: hide top tab bar, show Center-FAB Fintech Bottom Dock */
+      .nav-tabs { display: none !important; }
+      .fintech-dock-wrap { display: flex !important; }
+      .desktop-add-btn { display: none !important; }
+      .mobile-fab { display: none !important; }
+      body { padding-bottom: 108px !important; }
+      .toast-container { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 86px) !important; }
+      .app-shell { max-width: 100% !important; padding: 10px 10px 16px !important; }
+      .table-wrap { overflow-x: auto !important; -webkit-overflow-scrolling: touch; max-width: 100%; }
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+      .grid-2 { grid-template-columns: 1fr !important; gap: 12px !important; }
+      .topbar { flex-wrap: wrap !important; gap: 8px !important; }
+      .topbar-actions { flex-wrap: wrap !important; gap: 6px !important; }
+      .quick-menu {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+      }
+      .hero-card { grid-template-columns: 1fr !important; gap: 12px !important; padding: 15px !important; }
+      .v43-zoom-card { padding: 12px 12px 16px !important; border-radius: 18px !important; }
+    }
+    @media (max-width: 390px) {
+      .grid-4 { grid-template-columns: 1fr !important; }
+      .fintech-dock { padding: 6px 6px 7px !important; grid-template-columns: 1fr 1fr 58px 1fr 1fr !important; }
+      .fd-fab { width: 50px !important; height: 50px !important; margin-top: -26px !important; }
+    }
 </style>
 </head>
 <body>
@@ -942,7 +1012,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v43</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v44</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
