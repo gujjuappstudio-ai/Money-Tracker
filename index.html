@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v35 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v38 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -678,7 +678,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v35</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v38</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -757,20 +757,26 @@
             <span>Expenses Breakdown (Daily + Monthly)</span>
             <span class="card-sub" id="totalExpenseLabel"></span>
           </div>
-          <div id="categoryBreakdown" class="cat-list"></div>
+          <div id="expenseDonutBox" style="display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;margin-bottom:10px"></div><div id="categoryBreakdown" class="cat-list"></div>
         </div>
       </div>
 
       <div class="card" style="margin-bottom:16px">
         <div class="card-title" style="flex-wrap:wrap;gap:6px">
           <span>📈 6-Month Trend (Income vs Expenses vs Consultancy Profit)</span>
-          <button type="button" class="btn btn-secondary btn-sm" id="printReportBtn">🖨 Print / PDF</button>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <div class="v36-seg" id="trendModeSeg">
+              <button type="button" class="active" data-tmode="area">Area / Line</button>
+              <button type="button" data-tmode="bar">Bars</button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="printReportBtn">🖨 Print / PDF</button>
+          </div>
         </div>
         <div id="trend6mChart" class="chart-box"></div>
-        <div class="legend-row">
-          <span><i class="legend-dot" style="background:#059669"></i>Total Income</span>
-          <span><i class="legend-dot" style="background:#e11d48"></i>Expenses + EMI</span>
-          <span><i class="legend-dot" style="background:#0891b2"></i>Consultancy Profit</span>
+        <div class="legend-row" id="v36TrendLegend">
+          <button type="button" class="v36-leg-chip" data-tseries="inc"><i class="legend-dot" style="background:#059669"></i>Total Income</button>
+          <button type="button" class="v36-leg-chip" data-tseries="out"><i class="legend-dot" style="background:#e11d48"></i>Expenses + EMI</button>
+          <button type="button" class="v36-leg-chip" data-tseries="prof"><i class="legend-dot" style="background:#0891b2"></i>Consultancy Profit</button>
         </div>
       </div>
 
@@ -978,6 +984,7 @@
       <div class="filter-bar">
         <div class="control-group">
           <span class="card-sub" style="font-weight:700;color:var(--text)">Bank Balance, Cash in Hand &amp; Investments</span>
+          <span id="wealthNavDateBadge" class="kpi-badge badge-cyan" style="font-size:11px;display:none"></span>
         </div>
         <div class="control-group">
           <button class="btn btn-emerald btn-sm" id="runDueSipBtn">▶ Run Pending SIPs</button>
@@ -1116,8 +1123,13 @@
                 <strong id="calcDailyTarget">₹0</strong>
               </div>
             </div>
-            <div class="form-field full">
-              <button type="submit" class="btn btn-primary">Save Targets</button>
+            <div class="form-field full" style="font-size:11.5px;color:var(--text-muted)" id="targetScopeNote">
+              Editing targets for selected month.
+            </div>
+            <div class="form-field full" style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-cyan btn-sm" id="suggestLastMonthTargetBtn">↻ Set from Last Month</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="saveMonthTargetOnlyBtn">Save for This Month Only</button>
+              <button type="submit" class="btn btn-primary btn-sm">Save Default (All Months)</button>
             </div>
           </form>
         </div>
@@ -2035,6 +2047,7 @@
         s.sipPayments = Array.isArray(s.sipPayments) ? s.sipPayments : [];
         s.vendorPayments = Array.isArray(s.vendorPayments) ? s.vendorPayments : [];
         s.vendorOpeningBalances = (s.vendorOpeningBalances && typeof s.vendorOpeningBalances === 'object') ? s.vendorOpeningBalances : {};
+        s.monthlyTargets = (s.monthlyTargets && typeof s.monthlyTargets === 'object') ? s.monthlyTargets : {};
         s.consultancyName = String(s.consultancyName || '').trim();
         s.customerPhones = (s.customerPhones && typeof s.customerPhones === 'object') ? s.customerPhones : {};
         s.vendorPhones = (s.vendorPhones && typeof s.vendorPhones === 'object') ? s.vendorPhones : {};
@@ -2235,6 +2248,45 @@
         return rows;
       }
 
+      function getPrevMonthYm(ym) {
+        const [y, m] = ym.split('-').map(Number);
+        const d = new Date(y, m - 2, 1);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      }
+      function getMonthExpenseBreakdown(ym) {
+        const txList = (state.transactions || []).filter(t => t.date && t.date.startsWith(ym));
+        const dailyExp = txList.filter(t => t.type === 'Daily Expense').reduce((s, t) => s + Number(t.amount || 0), 0);
+        const monthlyExp = txList.filter(t => t.type === 'Monthly Expense').reduce((s, t) => s + Number(t.amount || 0), 0);
+        const emiPaid = txList.filter(t => t.type === 'Loan EMI').reduce((s, t) => s + Number(t.amount || 0), 0);
+        return { dailyExp, monthlyExp, emiPaid, totalWithEmi: dailyExp + monthlyExp + emiPaid };
+      }
+      function getTargetsForMonth(ym) {
+        const override = state.monthlyTargets && state.monthlyTargets[ym];
+        if (override) {
+          const base = Object.assign({}, state.targets, override);
+          base._mode = 'custom';
+          return base;
+        }
+        const pYm = getPrevMonthYm(ym);
+        const prev = getMonthExpenseBreakdown(pYm);
+        if (prev.totalWithEmi > 0) {
+          const rawTotal = Math.round(prev.totalWithEmi);
+          const roundedTotal = Math.ceil(rawTotal / 5000) * 5000;
+          const buffer = Math.max(0, roundedTotal - rawTotal);
+          return Object.assign({}, state.targets, {
+            expenseBudget: Math.round(prev.dailyExp + buffer),
+            monthlyExpenseBudget: Math.round(prev.monthlyExp),
+            emiBudget: Math.round(prev.emiPaid),
+            totalExpenseWithEmi: roundedTotal,
+            _rawTotal: rawTotal,
+            _buffer: buffer,
+            _autoFrom: pYm,
+            _mode: 'auto'
+          });
+        }
+        return Object.assign({}, state.targets, { _mode: 'default' });
+      }
+
       function getMonthStats(ym) {
         const tx = state.transactions.filter(t => t.date && t.date.startsWith(ym));
         const cTx = state.consultancyEntries.filter(c => c.date && c.date.startsWith(ym));
@@ -2259,8 +2311,9 @@
         const totalOutstanding = state.loans.reduce((s, l) => s + Number(l.outstanding || 0), 0);
         const netSavings = totalIncome - totalExpenses - emiPaid;
 
-        const totalIncomeTarget = Number(state.targets.salaryTarget || 0) + Number(state.targets.otherTarget || 0);
-        const totalExpenseBudget = Number(state.targets.expenseBudget || 0) + Number(state.targets.monthlyExpenseBudget || 0);
+        const mTgt = getTargetsForMonth(ym);
+        const totalIncomeTarget = Number(mTgt.salaryTarget || 0) + Number(mTgt.otherTarget || 0);
+        const totalExpenseBudget = Number(mTgt.expenseBudget || 0) + Number(mTgt.monthlyExpenseBudget || 0);
         const incomeGap = Math.max(0, totalIncomeTarget - totalIncome);
         const incomePct = totalIncomeTarget > 0 ? Math.min(999, (totalIncome / totalIncomeTarget) * 100) : 0;
         const savingsGap = Math.max(0, Number(state.targets.savingsTarget || 0) - netSavings);
@@ -2418,10 +2471,10 @@
 
         // Bar Chart
         const bars = [
-          { label: 'Salary', target: state.targets.salaryTarget, actual: s.salary, color: '#059669' },
-          { label: 'Other Inc', target: state.targets.otherTarget, actual: Math.max(0, otherCombined), color: '#2563eb' },
-          { label: 'Loan EMI', target: s.totalCurrentEmi, actual: s.emiPaid, color: '#7c3aed' },
-          { label: 'Expenses', target: s.totalExpenseBudget, actual: s.totalExpenses, color: '#e11d48' },
+          { label: 'Salary', target: getTargetsForMonth(selectedMonth).salaryTarget, actual: s.salary, color: '#059669', isExp: false },
+          { label: 'Other Inc', target: getTargetsForMonth(selectedMonth).otherTarget, actual: Math.max(0, otherCombined), color: '#2563eb', isExp: false },
+          { label: 'Loan EMI', target: (getTargetsForMonth(selectedMonth)._mode === 'auto' ? getTargetsForMonth(selectedMonth).emiBudget : s.totalCurrentEmi), actual: s.emiPaid, color: '#7c3aed', isExp: true },
+          { label: 'Expenses', target: s.totalExpenseBudget, actual: s.totalExpenses, color: '#e11d48', isExp: true },
           { label: 'Savings', target: state.targets.savingsTarget, actual: Math.max(0, s.netSavings), color: '#2563eb' }
         ];
         const maxVal = Math.max(1000, ...bars.flatMap(b => [b.target, b.actual]));
@@ -2435,19 +2488,29 @@
           gridLines += `<line x1="${padL}" y1="${y}" x2="${svgW - padR}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3,3" />`;
           gridLines += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="#64748b">${Math.round(val / 1000)}k</text>`;
         }
+        const barDefs = `<defs>
+          <linearGradient id="v36BarOk" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#3b82f6"/><stop offset="100%" stop-color="#0d9488"/></linearGradient>
+          <linearGradient id="v36BarOver" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fb7185"/><stop offset="100%" stop-color="#e11d48"/></linearGradient>
+        </defs>`;
         const barEls = bars.map((b, i) => {
           const gx = padL + i * groupW + groupW * 0.16, bw = groupW * 0.30;
           const th = (b.target / maxVal) * innerH, ah = (b.actual / maxVal) * innerH;
+          const over = b.isExp && b.target > 0 && b.actual > b.target;
+          const pct = b.target > 0 ? Math.round((b.actual / b.target) * 100) : 0;
+          const fill = over ? 'url(#v36BarOver)' : (b.color || 'url(#v36BarOk)');
+          const tip = escHtml(`${b.label}${pct ? ' (' + pct + '%)' : ''}|Target: ${fmtINR(b.target)}<br>Actual: ${fmtINR(b.actual)}${over ? '<br><b style="color:#fb7185">Over Budget!</b>' : ''}`);
           return `
-            <rect x="${gx}" y="${padT + innerH - th}" width="${bw}" height="${Math.max(2, th)}" rx="4" fill="#cbd5e1"><title>${b.label} Target: ${fmtINR(b.target)}</title></rect>
-            <rect x="${gx + bw + 4}" y="${padT + innerH - ah}" width="${bw}" height="${Math.max(2, ah)}" rx="4" fill="${b.color}"><title>${b.label} Actual: ${fmtINR(b.actual)}</title></rect>
-            <text x="${gx + bw + 2}" y="${svgH - 12}" text-anchor="middle" font-size="10" fill="#475569" font-weight="600">${b.label}</text>
+            <rect x="${gx}" y="${padT + innerH - th}" width="${bw}" height="${Math.max(3, th)}" rx="5" fill="#cbd5e1" data-v36tip="${tip}" style="cursor:pointer"></rect>
+            <rect x="${gx + bw + 4}" y="${padT + innerH - ah}" width="${bw}" height="${Math.max(3, ah)}" rx="5" fill="${fill}" data-v36tip="${tip}" style="cursor:pointer"></rect>
+            ${pct > 0 ? `<text x="${gx + bw + 4 + bw / 2}" y="${padT + innerH - ah - 5}" text-anchor="middle" font-size="9" font-weight="700" fill="${over ? '#e11d48' : '#2563eb'}">${pct}%</text>` : ''}
+            <text x="${gx + bw + 2}" y="${svgH - 12}" text-anchor="middle" font-size="10" fill="#64748b" font-weight="600">${b.label}</text>
           `;
         }).join('');
 
         document.getElementById('monthlyBarChart').innerHTML = `
-          <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%;height:auto;max-height:240px">${gridLines}${barEls}</svg>
+          <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%;height:auto;max-height:245px">${barDefs}${gridLines}${barEls}</svg>
         `;
+        if (window.__bindV36Tips) window.__bindV36Tips(document.getElementById('monthlyBarChart'));
 
         // Category breakdown
         const catEntries = Object.entries(s.catMap).sort((a, b) => b[1] - a[1]);
@@ -5230,17 +5293,37 @@
           desc: document.getElementById('txDesc').value.trim()
         };
         if (!entry.date || !(entry.amount > 0)) return;
+        function adjustLoanForManualTx(txObj, dir) {
+          if (!txObj || txObj.type !== 'Loan EMI') return;
+          const loan = state.loans.find(l => (txObj.loanId && l.id === txObj.loanId) || l.name === txObj.category);
+          if (!loan) return;
+          if (!txObj.loanId) txObj.loanId = loan.id;
+          const amt = Number(txObj.amount || 0);
+          if (amt <= 0) return;
+          // dir: 1 = paid (reduce outstanding by actual paid amount), -1 = reverse
+          loan.outstanding = Math.max(0, Math.round(Number(loan.outstanding || 0) - dir * amt));
+          if (!txObj.isPrepay) {
+            loan.paidMonths = Math.min(Number(loan.tenure || 999), Math.max(0, Number(loan.paidMonths || 0) + dir));
+            loan.remainingMonths = Math.max(0, Number(loan.tenure || 0) - Number(loan.paidMonths || 0));
+          }
+        }
         if (id) {
           const idx = state.transactions.findIndex(x => x.id === id);
           if (idx >= 0) {
-            applyCashEffect(state.transactions[idx], -1);
+            const prevTx = state.transactions[idx];
+            applyCashEffect(prevTx, -1);
+            adjustLoanForManualTx(prevTx, -1);
+            if (prevTx.isPrepay) entry.isPrepay = true;
+            if (prevTx.autoPosted) entry.autoPosted = true;
             state.transactions[idx] = entry;
             applyCashEffect(entry, 1);
+            adjustLoanForManualTx(entry, 1);
           }
           showToast('Entry updated!', 'success');
         } else {
           state.transactions.push(entry);
           applyCashEffect(entry, 1);
+          adjustLoanForManualTx(entry, 1);
           showToast('Entry saved locally!', 'success');
         }
         selectedDate = entry.date; selectedMonth = entry.date.slice(0, 7);
@@ -5963,7 +6046,170 @@
       .toolbar { display: none !important; }
       body { padding: 10mm 12mm; }
     }
-  </style>
+  
+    /* === v36: Modal bottom padding fix === */
+    .modal { padding-bottom: max(28px, env(safe-area-inset-bottom)) !important; }
+    .modal-backdrop { padding-bottom: max(18px, env(safe-area-inset-bottom)) !important; }
+
+    /* === v36: Upgraded Chart Controls & Tooltip === */
+    .v36-seg {
+      display: inline-flex;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .v36-seg button {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 99px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .v36-seg button.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.10);
+    }
+    .v36-leg-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+      font-family: inherit;
+      transition: opacity 0.15s ease;
+    }
+    .v36-leg-chip.off { opacity: 0.38; text-decoration: line-through; }
+    .v36-tip {
+      position: fixed;
+      z-index: 250;
+      background: #0f172a;
+      color: #fff;
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-size: 11.5px;
+      line-height: 1.4;
+      pointer-events: none;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+      max-width: 220px;
+    }
+    body.dark-mode .v36-tip { background: #f8fafc; color: #0f172a; }
+    .v36-tip.show { opacity: 1; transform: translateY(0); }
+
+    /* === v36: Theme 3 — Center-FAB Fintech Bottom Dock === */
+    .nav-tabs { display: none !important; }
+    .mobile-fab { display: none !important; }
+    body { padding-bottom: 106px !important; }
+
+    .fintech-dock-wrap {
+      position: fixed;
+      left: 0; right: 0;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: center;
+      padding: 0 12px;
+      z-index: 92;
+      pointer-events: none;
+    }
+    .fintech-dock {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 460px;
+      background: rgba(255, 255, 255, 0.90);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(203, 213, 225, 0.85);
+      border-radius: 26px;
+      padding: 7px 10px 8px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 68px 1fr 1fr;
+      align-items: center;
+      gap: 2px;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+      position: relative;
+    }
+    body.dark-mode .fintech-dock {
+      background: rgba(19, 28, 49, 0.90);
+      border-color: rgba(71, 85, 105, 0.55);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.50);
+    }
+    .fd-item {
+      border: none; background: transparent; color: var(--text-muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; padding: 7px 4px; font-size: 11px; font-weight: 600;
+      border-radius: 14px; cursor: pointer; transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative; font-family: inherit;
+    }
+    .fd-item svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    .fd-item.is-active { color: var(--primary); background: var(--primary-soft); font-weight: 700; }
+    body.dark-mode .fd-item.is-active { color: #60a5fa; background: rgba(37, 99, 235, 0.24); }
+    .fd-item.is-active::after {
+      content: ''; position: absolute; bottom: 2px; width: 14px; height: 3px;
+      border-radius: 99px; background: currentColor; opacity: 0.9;
+    }
+    .fd-center { display: flex; justify-content: center; align-items: center; position: relative; }
+    .fd-fab {
+      width: 56px; height: 56px; border-radius: 50%;
+      border: 4px solid var(--bg);
+      background: linear-gradient(135deg, #2563eb 0%, #0d9488 100%);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; margin-top: -30px;
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.42), 0 4px 10px rgba(13, 148, 136, 0.25);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .fd-fab:hover { transform: translateY(-2px) scale(1.05); }
+    .fd-fab.is-open { transform: rotate(45deg) scale(1.02); }
+    .fd-fab svg { width: 24px; height: 24px; stroke: #fff; fill: none; stroke-width: 2.6; stroke-linecap: round; }
+
+    .fd-sheet-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.38);
+      backdrop-filter: blur(2px); z-index: 90; opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    }
+    .fd-sheet-backdrop.show { opacity: 1; pointer-events: auto; }
+    .fd-sheet {
+      position: fixed; left: 50%;
+      bottom: calc(max(12px, env(safe-area-inset-bottom)) + 78px);
+      transform: translateX(-50%) translateY(16px) scale(0.96);
+      width: calc(100% - 28px); max-width: 420px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 22px; padding: 12px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+      z-index: 95; opacity: 0; pointer-events: none;
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .fd-sheet.show { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0) scale(1); }
+    .fd-sheet-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); padding: 2px 8px 8px; }
+    .fd-sheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .fd-sheet-list { display: flex; flex-direction: column; gap: 7px; }
+    .fd-sheet-btn {
+      display: flex; align-items: center; gap: 10px; padding: 11px 12px;
+      border-radius: 14px; border: 1px solid var(--border); background: var(--surface-alt);
+      color: var(--text); font-size: 12.5px; font-weight: 600; text-align: left;
+      cursor: pointer; font-family: inherit;
+    }
+    .fd-sheet-btn.is-active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+    .fd-sheet-ico { width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); flex-shrink: 0; font-size: 16px; }
+    .fd-sheet-sub { display: block; font-size: 10.5px; font-weight: 500; color: var(--text-muted); margin-top: 1px; }
+    @media print {
+      .fintech-dock-wrap, .fd-sheet, .fd-sheet-backdrop, .v36-tip { display: none !important; }
+      body { padding-bottom: 0 !important; }
+    }
+</style>
 </head>
 <body>
   <div class="toolbar">
@@ -6262,8 +6508,212 @@
 
       applyDarkModeUI();
       applyPrivacyUI();
-      applyMonthlyLoanInterest();
+      
+      // === v36: Month-wise Target helpers ===
+      const origSaveTargets = document.getElementById('targetsForm');
+      const _prevMonthYm = (ym) => {
+        const [y, m] = ym.split('-').map(Number);
+        const d = new Date(y, m - 2, 1);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      };
+      const suggestBtn = document.getElementById('suggestLastMonthTargetBtn');
+      const saveMonthOnlyBtn = document.getElementById('saveMonthTargetOnlyBtn');
+      if (suggestBtn) {
+        suggestBtn.addEventListener('click', () => {
+          const pYm = _prevMonthYm(selectedMonth);
+          const ps = getMonthStats(pYm);
+          const dailyOnly = state.transactions
+            .filter(t => t.date && t.date.startsWith(pYm) && t.type === 'Daily Expense')
+            .reduce((s, t) => s + Number(t.amount || 0), 0);
+          const monthlyOnly = Math.max(0, Math.round(ps.totalExpenses - dailyOnly));
+          document.getElementById('tSalary').value = Math.round(ps.salary || state.targets.salaryTarget || 0);
+          document.getElementById('tOther').value = Math.round(Math.max(0, ps.totalIncome - ps.salary) || state.targets.otherTarget || 0);
+          const _pb = getMonthExpenseBreakdown(pYm);
+          const _rTot = _pb.totalWithEmi > 0 ? Math.ceil(_pb.totalWithEmi / 5000) * 5000 : 0;
+          const _buf = Math.max(0, _rTot - _pb.totalWithEmi);
+          document.getElementById('tExpense').value = Math.round((dailyOnly + _buf) || state.targets.expenseBudget || 0);
+          document.getElementById('tMonthlyExp').value = Math.round(monthlyOnly || state.targets.monthlyExpenseBudget || 0);
+          showToast(`Auto-filled from ${fmtMonthName(pYm)}: ${fmtINR(_pb.totalWithEmi)} → ${fmtINR(_rTot)} (+₹5k round)`, 'info');
+        });
+      }
+      if (saveMonthOnlyBtn) {
+        saveMonthOnlyBtn.addEventListener('click', () => {
+          state.monthlyTargets = state.monthlyTargets || {};
+          state.monthlyTargets[selectedMonth] = {
+            salaryTarget: Number(document.getElementById('tSalary').value || 0),
+            otherTarget: Number(document.getElementById('tOther').value || 0),
+            expenseBudget: Number(document.getElementById('tExpense').value || 0),
+            monthlyExpenseBudget: Number(document.getElementById('tMonthlyExp').value || 0),
+            savingsTarget: Number(document.getElementById('tSavings').value || 0)
+          };
+          saveState(); renderAll();
+          showToast(`Saved target for ${fmtMonthName(selectedMonth)} only!`, 'success');
+        });
+      }
+
+      // === v36: Interactive Donut Chart & Target Scope Note ===
+      let v36ActiveSlice = null;
+      function renderV36DonutAndScope() {
+        const scopeEl = document.getElementById('targetScopeNote');
+        if (scopeEl) {
+          const mTgt = getTargetsForMonth(selectedMonth);
+          if (mTgt._mode === 'custom') {
+            scopeEl.innerHTML = `Custom target active for <strong>${fmtMonthName(selectedMonth)}</strong>`;
+          } else if (mTgt._mode === 'auto') {
+            const bufTxt = mTgt._buffer > 0 ? ` (+${fmtINR(mTgt._buffer)} round-up)` : '';
+            scopeEl.innerHTML = `Auto from <strong>${fmtMonthName(mTgt._autoFrom)}</strong>: ${fmtINR(mTgt._rawTotal)} → <strong>${fmtINR(mTgt.totalExpenseWithEmi)}</strong>${bufTxt} [Daily ${fmtINR(mTgt.expenseBudget)} + Monthly ${fmtINR(mTgt.monthlyExpenseBudget)} + EMI ${fmtINR(mTgt.emiBudget)}]`;
+          } else {
+            scopeEl.innerHTML = `Using default global target for <strong>${fmtMonthName(selectedMonth)}</strong> (no last month expenses/EMI yet)`;
+          }
+        }
+        
+        const navBadge = document.getElementById('wealthNavDateBadge');
+        if (navBadge) {
+          const withDate = (state.investments || []).filter(iv => iv.navDate && String(iv.navDate).trim());
+          if (withDate.length === 0) {
+            navBadge.style.display = 'none';
+          } else {
+            const uniqDates = [...new Set(withDate.map(iv => String(iv.navDate).trim()))];
+            navBadge.style.display = 'inline-flex';
+            if (uniqDates.length === 1) {
+              navBadge.textContent = `NAV Updated: ${uniqDates[0]}`;
+            } else {
+              navBadge.textContent = 'NAV: ' + withDate.map(iv => `${(iv.name || 'MF').split(' ')[0]} (${iv.navDate})`).join(' • ');
+            }
+          }
+        }
+
+        const donutBox = document.getElementById('expenseDonutBox');
+        if (!donutBox) return;
+        const ms = getMonthStats(selectedMonth);
+        const entries = Object.entries(ms.catMap || {}).sort((a, b) => b[1] - a[1]);
+        if (entries.length === 0) { donutBox.innerHTML = ''; return; }
+        const colors = ['#2563eb', '#e11d48', '#d97706', '#059669', '#7c3aed', '#0891b2', '#64748b'];
+        const total = entries.reduce((s, [, v]) => s + v, 0);
+        const R = 54, C = 2 * Math.PI * R;
+        let offset = 0;
+        const circles = entries.slice(0, 7).map(([cat, val], i) => {
+          const len = (val / total) * C;
+          const pct = Math.round((val / total) * 100);
+          const act = v36ActiveSlice === i;
+          const sw = act ? 22 : 17;
+          const op = v36ActiveSlice === null || act ? 1 : 0.38;
+          const tip = escHtml(`${cat} (${pct}%)|${fmtINR(val)}`);
+          const seg = `<circle cx="72" cy="72" r="${R}" fill="none" stroke="${colors[i % colors.length]}" stroke-width="${sw}" stroke-dasharray="${Math.max(2, len - 2)} ${C}" stroke-dashoffset="${-offset}" transform="rotate(-90 72 72)" opacity="${op}" style="cursor:pointer;transition:all 0.16s ease" data-dslice="${i}" data-v36tip="${tip}"/>`;
+          offset += len;
+          return seg;
+        }).join('');
+        const chosen = v36ActiveSlice !== null && entries[v36ActiveSlice] ? entries[v36ActiveSlice] : null;
+        donutBox.innerHTML = `
+          <div style="position:relative;width:144px;height:144px;flex-shrink:0">
+            <svg viewBox="0 0 144 144" style="width:144px;height:144px">${circles}</svg>
+            <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center;padding:8px">
+              <small style="font-size:10px;color:var(--text-muted);font-weight:600;max-width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${chosen ? escHtml(chosen[0]) : 'Total Exp'}</small>
+              <strong style="font-size:13.5px;font-weight:800">${fmtINR(chosen ? chosen[1] : total)}</strong>
+            </div>
+          </div>`;
+        donutBox.querySelectorAll('[data-dslice]').forEach(el => {
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const idx = Number(el.dataset.dslice);
+            v36ActiveSlice = v36ActiveSlice === idx ? null : idx;
+            renderV36DonutAndScope();
+          });
+        });
+        if (window.__bindV36Tips) window.__bindV36Tips(donutBox);
+      }
+
+      // === v36: Upgraded 6-Month Area/Line + Rounded Bars ===
+      function smoothPathV36(pts) {
+        if (pts.length < 2) return '';
+        let d = `M ${pts[0][0]} ${pts[0][1]}`;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const p0 = pts[i], p1 = pts[i + 1];
+          const cx = (p0[0] + p1[0]) / 2;
+          d += ` C ${cx} ${p0[1]}, ${cx} ${p1[1]}, ${p1[0]} ${p1[1]}`;
+        }
+        return d;
+      }
+      window.__renderV36Trend = function () {
+        const box = document.getElementById('trend6mChart');
+        if (!box) return;
+        const cfg = window.__v36TrendCfg ? window.__v36TrendCfg() : { mode: 'area', on: { inc: true, out: true, prof: true } };
+        const [sy, sm] = selectedMonth.split('-').map(Number);
+        const months = [];
+        for (let i = 5; i >= 0; i--) {
+          const d = new Date(sy, (sm - 1) - i, 1);
+          const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          const st = getMonthStats(ym);
+          const shortLbl = d.toLocaleString('en-US', { month: 'short' });
+          months.push({ ym, lbl: shortLbl, inc: st.totalIncome, out: st.totalExpenses + st.emiPaid, prof: st.consultProfit || 0 });
+        }
+        const meta = {
+          inc: { label: 'Income', color: '#059669', grad: 'v36gInc' },
+          out: { label: 'Exp + EMI', color: '#e11d48', grad: 'v36gOut' },
+          prof: { label: 'Consult Profit', color: '#0891b2', grad: 'v36gProf' }
+        };
+        const activeKeys = Object.keys(cfg.on).filter(k => cfg.on[k]);
+        const maxVal = Math.max(1000, ...months.flatMap(m => activeKeys.map(k => Math.max(0, m[k])))) * 1.16;
+        const W = 680, H = 225, padL = 48, padR = 16, padT = 18, padB = 30;
+        const plotW = W - padL - padR, plotH = H - padT - padB;
+        const isDark = document.body.classList.contains('dark-mode');
+        const gridC = isDark ? '#24324d' : '#e2e8f0';
+        const txtC = isDark ? '#94a3b8' : '#64748b';
+        const defs = `<defs>
+          <linearGradient id="v36gInc" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#059669" stop-opacity="0.32"/><stop offset="100%" stop-color="#059669" stop-opacity="0.02"/></linearGradient>
+          <linearGradient id="v36gOut" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#e11d48" stop-opacity="0.28"/><stop offset="100%" stop-color="#e11d48" stop-opacity="0.02"/></linearGradient>
+          <linearGradient id="v36gProf" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0891b2" stop-opacity="0.28"/><stop offset="100%" stop-color="#0891b2" stop-opacity="0.02"/></linearGradient>
+        </defs>`;
+        let grid = '';
+        for (let i = 0; i <= 4; i++) {
+          const y = padT + (plotH * i / 4);
+          const v = maxVal * (1 - i / 4);
+          const lbl = v >= 100000 ? '₹' + (v / 100000).toFixed(1) + 'L' : v >= 1000 ? '₹' + (v / 1000).toFixed(0) + 'k' : '₹' + Math.round(v);
+          grid += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${gridC}" stroke-dasharray="${i === 4 ? '' : '3 3'}"/>`;
+          grid += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="${txtC}">${lbl}</text>`;
+        }
+        const step = plotW / months.length;
+        let body = '';
+        if (cfg.mode === 'area') {
+          activeKeys.forEach(k => {
+            const pts = months.map((m, i) => [padL + step * i + step / 2, padT + plotH - (Math.max(0, m[k]) / maxVal) * plotH]);
+            const line = smoothPathV36(pts);
+            const area = `${line} L ${pts[pts.length - 1][0]} ${padT + plotH} L ${pts[0][0]} ${padT + plotH} Z`;
+            body += `<path d="${area}" fill="url(#${meta[k].grad})"/>`;
+            body += `<path d="${line}" fill="none" stroke="${meta[k].color}" stroke-width="2.6" stroke-linecap="round"/>`;
+            pts.forEach((p, i) => {
+              const tip = escHtml(`${months[i].lbl} — ${meta[k].label}|${fmtINR(months[i][k])}`);
+              body += `<circle cx="${p[0]}" cy="${p[1]}" r="4.8" fill="${meta[k].color}" stroke="${isDark ? '#131c31' : '#fff'}" stroke-width="2" style="cursor:pointer" data-v36tip="${tip}"/>`;
+            });
+          });
+        } else {
+          const bw = Math.min(20, (step * 0.72) / activeKeys.length);
+          const grpW = bw * activeKeys.length + (activeKeys.length - 1) * 3;
+          months.forEach((m, i) => {
+            const sx = padL + step * i + (step - grpW) / 2;
+            activeKeys.forEach((k, ki) => {
+              const h = Math.max(3, (Math.max(0, m[k]) / maxVal) * plotH);
+              const tip = escHtml(`${m.lbl} — ${meta[k].label}|${fmtINR(m[k])}`);
+              body += `<rect x="${sx + ki * (bw + 3)}" y="${padT + plotH - h}" width="${bw}" height="${h}" rx="5" fill="${meta[k].color}" opacity="0.92" style="cursor:pointer" data-v36tip="${tip}"/>`;
+            });
+          });
+        }
+        months.forEach((m, i) => {
+          body += `<text x="${padL + step * i + step / 2}" y="${H - 8}" text-anchor="middle" font-size="11" font-weight="600" fill="${txtC}">${m.lbl}</text>`;
+        });
+        box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${defs}${grid}${body}</svg>`;
+        if (window.__bindV36Tips) window.__bindV36Tips(box);
+      };
+
+      const _v36OrigRenderAll = renderAll;
+      renderAll = function () {
+        _v36OrigRenderAll();
+        renderV36DonutAndScope();
+        window.__renderV36Trend();
+      };
+
       applyAutoLoanEmis();
+      applyMonthlyLoanInterest();
       
       ['__printCustomerStatement', '__printVendorStatement', '__sendCustWa', '__sendVendorWa', '__sendWeeklyReminder'].forEach(fnName => {
         const orig = window[fnName];
@@ -6306,6 +6756,184 @@
         _instBtn.style.display = 'none';
       });
     }
+  </script>
+
+  <div class="v36-tip" id="v36Tooltip"></div>
+
+  <!-- Theme 3: Center-FAB Fintech Bottom Dock -->
+  <div class="fd-sheet-backdrop" id="fdBackdrop"></div>
+
+  <div class="fd-sheet" id="fdQuickSheet" role="dialog" aria-label="Quick Add">
+    <div class="fd-sheet-title">Quick Add</div>
+    <div class="fd-sheet-grid">
+      <button type="button" class="fd-sheet-btn" id="fdActTx">
+        <span class="fd-sheet-ico">🧾</span>
+        <span>Income / Exp<span class="fd-sheet-sub">Daily entry</span></span>
+      </button>
+      <button type="button" class="fd-sheet-btn" id="fdActConsult">
+        <span class="fd-sheet-ico">📋</span>
+        <span>Consult Work<span class="fd-sheet-sub">Client + Vendor</span></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="fd-sheet" id="fdMoreSheet" role="dialog" aria-label="More Sections">
+    <div class="fd-sheet-title">More Sections</div>
+    <div class="fd-sheet-list">
+      <button type="button" class="fd-sheet-btn" data-fd-view="transactions">
+        <span class="fd-sheet-ico">🧾</span>
+        <span>Transactions<span class="fd-sheet-sub">Full entry history &amp; filters</span></span>
+      </button>
+      <button type="button" class="fd-sheet-btn" data-fd-view="wealth">
+        <span class="fd-sheet-ico">💰</span>
+        <span>Accounts &amp; Inv<span class="fd-sheet-sub">Banks, Cash, Loans &amp; Mutual Funds</span></span>
+      </button>
+      <button type="button" class="fd-sheet-btn" data-fd-view="settings">
+        <span class="fd-sheet-ico">🎯</span>
+        <span>Targets &amp; Backup<span class="fd-sheet-sub">Goals, JSON Backup &amp; PIN Lock</span></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="fintech-dock-wrap" aria-label="Main bottom navigation">
+    <nav class="fintech-dock">
+      <button type="button" class="fd-item is-active" data-fd-view="monthly" aria-label="Monthly">
+        <svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></svg>
+        <span>Monthly</span>
+      </button>
+      <button type="button" class="fd-item" data-fd-view="daily" aria-label="Daily">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+        <span>Daily</span>
+      </button>
+      <div class="fd-center">
+        <button type="button" class="fd-fab" id="fdCenterFab" aria-label="Quick Add">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+      <button type="button" class="fd-item" data-fd-view="consultancy" aria-label="Consultancy">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+        <span>Consult</span>
+      </button>
+      <button type="button" class="fd-item" id="fdMoreBtn" aria-label="More">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>More</span>
+      </button>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      // Tooltip helper
+      const tipEl = document.getElementById('v36Tooltip');
+      function showTip(ev, raw) {
+        if (!raw) return;
+        const parts = raw.split('|');
+        tipEl.innerHTML = parts.length > 1
+          ? '<div style="font-weight:700;margin-bottom:2px">' + parts[0] + '</div><div>' + parts.slice(1).join(' ') + '</div>'
+          : raw;
+        tipEl.classList.add('show');
+        const x = ev.clientX || (ev.touches && ev.touches[0].clientX) || 120;
+        const y = ev.clientY || (ev.touches && ev.touches[0].clientY) || 120;
+        tipEl.style.left = Math.min(window.innerWidth - 220, Math.max(10, x - 90)) + 'px';
+        tipEl.style.top = Math.max(10, y - tipEl.offsetHeight - 12) + 'px';
+      }
+      function hideTip() { tipEl.classList.remove('show'); }
+      window.__bindV36Tips = function (root) {
+        if (!root) return;
+        root.querySelectorAll('[data-v36tip]').forEach(el => {
+          const raw = el.getAttribute('data-v36tip');
+          el.addEventListener('mouseenter', e => showTip(e, raw));
+          el.addEventListener('mousemove', e => showTip(e, raw));
+          el.addEventListener('mouseleave', hideTip);
+          el.addEventListener('click', e => { e.stopPropagation(); showTip(e, raw); });
+        });
+      };
+      document.addEventListener('click', hideTip);
+      document.addEventListener('scroll', hideTip, { passive: true });
+
+      // Theme 3 Bottom Dock wiring
+      const MORE_VIEWS = ['transactions', 'wealth', 'settings'];
+      const backdrop = document.getElementById('fdBackdrop');
+      const quickSheet = document.getElementById('fdQuickSheet');
+      const moreSheet = document.getElementById('fdMoreSheet');
+      const fabBtn = document.getElementById('fdCenterFab');
+      const moreBtn = document.getElementById('fdMoreBtn');
+      function closeSheets() {
+        backdrop.classList.remove('show');
+        quickSheet.classList.remove('show');
+        moreSheet.classList.remove('show');
+        fabBtn.classList.remove('is-open');
+      }
+      function syncDockActive(view) {
+        document.querySelectorAll('.fd-item[data-fd-view]').forEach(b => b.classList.toggle('is-active', b.dataset.fdView === view));
+        moreBtn.classList.toggle('is-active', MORE_VIEWS.includes(view));
+        document.querySelectorAll('#fdMoreSheet .fd-sheet-btn[data-fd-view]').forEach(b => b.classList.toggle('is-active', b.dataset.fdView === view));
+      }
+      function goView(view) {
+        closeSheets();
+        const orig = document.querySelector('.nav-btn[data-view="' + view + '"]');
+        if (orig) orig.click();
+        syncDockActive(view);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      document.querySelectorAll('[data-fd-view]').forEach(b => b.addEventListener('click', () => goView(b.dataset.fdView)));
+      fabBtn.addEventListener('click', () => {
+        const opening = !quickSheet.classList.contains('show');
+        closeSheets();
+        if (opening) { backdrop.classList.add('show'); quickSheet.classList.add('show'); fabBtn.classList.add('is-open'); }
+      });
+      moreBtn.addEventListener('click', () => {
+        const opening = !moreSheet.classList.contains('show');
+        closeSheets();
+        if (opening) { backdrop.classList.add('show'); moreSheet.classList.add('show'); }
+      });
+      backdrop.addEventListener('click', closeSheets);
+      document.getElementById('fdActTx').addEventListener('click', () => {
+        closeSheets();
+        const btn = document.getElementById('openAddTxBtn');
+        if (btn) btn.click();
+      });
+      document.getElementById('fdActConsult').addEventListener('click', () => {
+        closeSheets();
+        const orig = document.querySelector('.nav-btn[data-view="consultancy"]');
+        if (orig) orig.click();
+        syncDockActive('consultancy');
+        setTimeout(() => {
+          const addC = document.getElementById('openAddConsultBtn') || document.querySelector('[id*="AddConsult"]');
+          if (addC) addC.click();
+        }, 60);
+      });
+      const observer = new MutationObserver(() => {
+        const activeSec = document.querySelector('.view-section.active');
+        if (activeSec && activeSec.id.startsWith('view-')) syncDockActive(activeSec.id.replace('view-', ''));
+      });
+      document.querySelectorAll('.view-section').forEach(sec => observer.observe(sec, { attributes: true, attributeFilter: ['class'] }));
+      syncDockActive('monthly');
+
+      // Upgraded 6-Month Trend toggle & legend chips
+      let v36TrendMode = 'area';
+      const v36SeriesOn = { inc: true, out: true, prof: true };
+      const origTrendFn = window.__v36OrigTrend;
+
+      document.querySelectorAll('#trendModeSeg [data-tmode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#trendModeSeg [data-tmode]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          v36TrendMode = btn.dataset.tmode;
+          if (window.__renderV36Trend) window.__renderV36Trend();
+        });
+      });
+      document.querySelectorAll('#v36TrendLegend [data-tseries]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const k = btn.dataset.tseries;
+          if (v36SeriesOn[k] && Object.values(v36SeriesOn).filter(Boolean).length === 1) return;
+          v36SeriesOn[k] = !v36SeriesOn[k];
+          btn.classList.toggle('off', !v36SeriesOn[k]);
+          if (window.__renderV36Trend) window.__renderV36Trend();
+        });
+      });
+      window.__v36TrendCfg = () => ({ mode: v36TrendMode, on: v36SeriesOn });
+    })();
   </script>
 </body>
 </html>
