@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v40 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v41 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -826,6 +826,14 @@
       bottom: calc(max(12px, env(safe-area-inset-bottom)) + 86px) !important;
       z-index: 220 !important;
     }
+
+    /* === v41: Prevent right-edge clipping on mobile === */
+    html, body { max-width: 100%; overflow-x: hidden; }
+    .app-shell, .view-section, .grid-2 > *, .card { min-width: 0; max-width: 100%; box-sizing: border-box; }
+    @media (max-width: 520px) {
+      .card { padding: 13px !important; }
+      .app-shell { padding-left: 10px !important; padding-right: 10px !important; }
+    }
 </style>
 </head>
 <body>
@@ -848,7 +856,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v40</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v41</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -2448,7 +2456,14 @@
           const rawTotal = Math.round(prev.totalWithEmi);
           const roundedTotal = Math.ceil(rawTotal / 5000) * 5000;
           const buffer = Math.max(0, roundedTotal - rawTotal);
+          const prevSalary = (state.transactions || [])
+            .filter(t => t.date && t.date.startsWith(pYm) && t.type === 'Salary Income')
+            .reduce((s, t) => s + Number(t.amount || 0), 0);
+          const autoSalary = Math.min(roundedTotal, Math.round(prevSalary || state.targets.salaryTarget || 0));
+          const autoOther = Math.max(0, roundedTotal - autoSalary);
           return Object.assign({}, state.targets, {
+            salaryTarget: autoSalary,
+            otherTarget: autoOther,
             expenseBudget: Math.round(prev.dailyExp + buffer),
             monthlyExpenseBudget: Math.round(prev.monthlyExp),
             emiBudget: Math.round(prev.emiPaid),
@@ -6541,11 +6556,13 @@
             .filter(t => t.date && t.date.startsWith(pYm) && t.type === 'Daily Expense')
             .reduce((s, t) => s + Number(t.amount || 0), 0);
           const monthlyOnly = Math.max(0, Math.round(ps.totalExpenses - dailyOnly));
-          document.getElementById('tSalary').value = Math.round(ps.salary || state.targets.salaryTarget || 0);
-          document.getElementById('tOther').value = Math.round(Math.max(0, ps.totalIncome - ps.salary) || state.targets.otherTarget || 0);
           const _pb = getMonthExpenseBreakdown(pYm);
           const _rTot = _pb.totalWithEmi > 0 ? Math.ceil(_pb.totalWithEmi / 5000) * 5000 : 0;
           const _buf = Math.max(0, _rTot - _pb.totalWithEmi);
+          const _sal = _rTot > 0 ? Math.min(_rTot, Math.round(ps.salary || state.targets.salaryTarget || 0)) : Math.round(ps.salary || state.targets.salaryTarget || 0);
+          const _oth = _rTot > 0 ? Math.max(0, _rTot - _sal) : Math.round(Math.max(0, ps.totalIncome - ps.salary) || state.targets.otherTarget || 0);
+          document.getElementById('tSalary').value = _sal;
+          document.getElementById('tOther').value = _oth;
           document.getElementById('tExpense').value = Math.round((dailyOnly + _buf) || state.targets.expenseBudget || 0);
           document.getElementById('tMonthlyExp').value = Math.round(monthlyOnly || state.targets.monthlyExpenseBudget || 0);
           if (typeof updateTargetPreview === 'function') updateTargetPreview();
