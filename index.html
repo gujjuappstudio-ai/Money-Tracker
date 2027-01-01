@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v38 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v39 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -656,6 +656,170 @@
       background: rgba(167, 139, 250, 0.18); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.35);
     }
 
+  
+    /* === v36: Modal bottom padding fix === */
+    .modal { padding-bottom: max(28px, env(safe-area-inset-bottom)) !important; }
+    .modal-backdrop { padding-bottom: max(18px, env(safe-area-inset-bottom)) !important; }
+
+    /* === v36: Upgraded Chart Controls & Tooltip === */
+    .v36-seg {
+      display: inline-flex;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .v36-seg button {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 99px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .v36-seg button.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.10);
+    }
+    .v36-leg-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+      font-family: inherit;
+      transition: opacity 0.15s ease;
+    }
+    .v36-leg-chip.off { opacity: 0.38; text-decoration: line-through; }
+    .v36-tip {
+      position: fixed;
+      z-index: 250;
+      background: #0f172a;
+      color: #fff;
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-size: 11.5px;
+      line-height: 1.4;
+      pointer-events: none;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+      max-width: 220px;
+    }
+    body.dark-mode .v36-tip { background: #f8fafc; color: #0f172a; }
+    .v36-tip.show { opacity: 1; transform: translateY(0); }
+
+    /* === v36: Theme 3 — Center-FAB Fintech Bottom Dock === */
+    .nav-tabs { display: none !important; }
+    .mobile-fab { display: none !important; }
+    body { padding-bottom: 106px !important; }
+
+    .fintech-dock-wrap {
+      position: fixed;
+      left: 0; right: 0;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      display: flex;
+      justify-content: center;
+      padding: 0 12px;
+      z-index: 92;
+      pointer-events: none;
+    }
+    .fintech-dock {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 460px;
+      background: rgba(255, 255, 255, 0.90);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(203, 213, 225, 0.85);
+      border-radius: 26px;
+      padding: 7px 10px 8px;
+      display: grid;
+      grid-template-columns: 1fr 1fr 68px 1fr 1fr;
+      align-items: center;
+      gap: 2px;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+      position: relative;
+    }
+    body.dark-mode .fintech-dock {
+      background: rgba(19, 28, 49, 0.90);
+      border-color: rgba(71, 85, 105, 0.55);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.50);
+    }
+    .fd-item {
+      border: none; background: transparent; color: var(--text-muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3px; padding: 7px 4px; font-size: 11px; font-weight: 600;
+      border-radius: 14px; cursor: pointer; transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative; font-family: inherit;
+    }
+    .fd-item svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    .fd-item.is-active { color: var(--primary); background: var(--primary-soft); font-weight: 700; }
+    body.dark-mode .fd-item.is-active { color: #60a5fa; background: rgba(37, 99, 235, 0.24); }
+    .fd-item.is-active::after {
+      content: ''; position: absolute; bottom: 2px; width: 14px; height: 3px;
+      border-radius: 99px; background: currentColor; opacity: 0.9;
+    }
+    .fd-center { display: flex; justify-content: center; align-items: center; position: relative; }
+    .fd-fab {
+      width: 56px; height: 56px; border-radius: 50%;
+      border: 4px solid var(--bg);
+      background: linear-gradient(135deg, #2563eb 0%, #0d9488 100%);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; margin-top: -30px;
+      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.42), 0 4px 10px rgba(13, 148, 136, 0.25);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .fd-fab:hover { transform: translateY(-2px) scale(1.05); }
+    .fd-fab.is-open { transform: rotate(45deg) scale(1.02); }
+    .fd-fab svg { width: 24px; height: 24px; stroke: #fff; fill: none; stroke-width: 2.6; stroke-linecap: round; }
+
+    .fd-sheet-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.38);
+      backdrop-filter: blur(2px); z-index: 90; opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    }
+    .fd-sheet-backdrop.show { opacity: 1; pointer-events: auto; }
+    .fd-sheet {
+      position: fixed; left: 50%;
+      bottom: calc(max(12px, env(safe-area-inset-bottom)) + 78px);
+      transform: translateX(-50%) translateY(16px) scale(0.96);
+      width: calc(100% - 28px); max-width: 420px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 22px; padding: 12px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+      z-index: 95; opacity: 0; pointer-events: none;
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .fd-sheet.show { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0) scale(1); }
+    .fd-sheet-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); padding: 2px 8px 8px; }
+    .fd-sheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .fd-sheet-list { display: flex; flex-direction: column; gap: 7px; }
+    .fd-sheet-btn {
+      display: flex; align-items: center; gap: 10px; padding: 11px 12px;
+      border-radius: 14px; border: 1px solid var(--border); background: var(--surface-alt);
+      color: var(--text); font-size: 12.5px; font-weight: 600; text-align: left;
+      cursor: pointer; font-family: inherit;
+    }
+    .fd-sheet-btn.is-active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+    .fd-sheet-ico { width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); flex-shrink: 0; font-size: 16px; }
+    .fd-sheet-sub { display: block; font-size: 10.5px; font-weight: 500; color: var(--text-muted); margin-top: 1px; }
+    @media print {
+      .fintech-dock-wrap, .fd-sheet, .fd-sheet-backdrop, .v36-tip { display: none !important; }
+      body { padding-bottom: 0 !important; }
+    }
+
   </style>
 </head>
 <body>
@@ -678,7 +842,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v38</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v39</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -763,8 +927,14 @@
 
       <div class="card" style="margin-bottom:16px">
         <div class="card-title" style="flex-wrap:wrap;gap:6px">
-          <span>📈 6-Month Trend (Income vs Expenses vs Consultancy Profit)</span>
+          <span id="trendChartTitle">📈 6-Month Trend (Income vs Expenses vs Consultancy Profit)</span>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <div class="v36-seg" id="trendRangeSeg">
+              <button type="button" data-trange="1">1M</button>
+              <button type="button" data-trange="3">3M</button>
+              <button type="button" class="active" data-trange="6">6M</button>
+              <button type="button" data-trange="12">12M</button>
+            </div>
             <div class="v36-seg" id="trendModeSeg">
               <button type="button" class="active" data-tmode="area">Area / Line</button>
               <button type="button" data-tmode="bar">Bars</button>
@@ -984,7 +1154,6 @@
       <div class="filter-bar">
         <div class="control-group">
           <span class="card-sub" style="font-weight:700;color:var(--text)">Bank Balance, Cash in Hand &amp; Investments</span>
-          <span id="wealthNavDateBadge" class="kpi-badge badge-cyan" style="font-size:11px;display:none"></span>
         </div>
         <div class="control-group">
           <button class="btn btn-emerald btn-sm" id="runDueSipBtn">▶ Run Pending SIPs</button>
@@ -3397,7 +3566,7 @@
                     : `<span style="color:var(--text-muted);font-size:11.5px">—</span>`;
                   return `
                     <tr>
-                      <td><button type="button" style="text-align:left;padding:0;font-weight:700;color:var(--primary-dark)" title="Tap to edit SIP / Investment" onclick="window.__editInv('${iv.id}')">${escHtml(iv.name)} ✎</button><div style="font-size:11px;color:var(--text-muted)">${escHtml(iv.type)}${iv.sip > 0 ? ` • SIP ${fmtINR(iv.sip)} (Day ${iv.sipDay || 5}${bankObj ? ` ← ${escHtml(bankObj.name)}` : ''})` : ''}${iv.schemeCode ? ` • Code: ${escHtml(iv.schemeCode)}` : ''}${iv.lastNav > 0 ? ` • NAV: ₹${iv.lastNav.toFixed(2)}` : ''}</div></td>
+                      <td><button type="button" style="text-align:left;padding:0;font-weight:700;color:var(--primary-dark)" title="Tap to edit SIP / Investment" onclick="window.__editInv('${iv.id}')">${escHtml(iv.name)} ✎</button><div style="font-size:11px;color:var(--text-muted)">${escHtml(iv.type)}${iv.sip > 0 ? ` • SIP ${fmtINR(iv.sip)} (Day ${iv.sipDay || 5}${bankObj ? ` ← ${escHtml(bankObj.name)}` : ''})` : ''}${iv.schemeCode ? ` • Code: ${escHtml(iv.schemeCode)}` : ''}${iv.lastNav > 0 ? ` • NAV: ₹${iv.lastNav.toFixed(2)}${iv.navDate ? ` (${escHtml(iv.navDate)})` : ''}` : (iv.navDate ? ` • NAV Date: ${escHtml(iv.navDate)}` : '')}</div></td>
                       <td class="text-right num">${fmtINR(iv.invested)}</td>
                       <td class="text-right num amt-cyan">${fmtINR(iv.current)}</td>
                       <td class="text-right num ${gain >= 0 ? 'amt-in' : 'amt-out'}">${gain >= 0 ? '+' : ''}${fmtINR(gain)}</td>
@@ -6047,169 +6216,7 @@
       body { padding: 10mm 12mm; }
     }
   
-    /* === v36: Modal bottom padding fix === */
-    .modal { padding-bottom: max(28px, env(safe-area-inset-bottom)) !important; }
-    .modal-backdrop { padding-bottom: max(18px, env(safe-area-inset-bottom)) !important; }
-
-    /* === v36: Upgraded Chart Controls & Tooltip === */
-    .v36-seg {
-      display: inline-flex;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: 99px;
-      padding: 2px;
-      gap: 2px;
-    }
-    .v36-seg button {
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      font-size: 11px;
-      font-weight: 600;
-      padding: 4px 9px;
-      border-radius: 99px;
-      cursor: pointer;
-      font-family: inherit;
-    }
-    .v36-seg button.active {
-      background: var(--surface);
-      color: var(--primary);
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.10);
-    }
-    .v36-leg-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 99px;
-      border: 1px solid var(--border);
-      background: var(--surface-alt);
-      color: var(--text);
-      cursor: pointer;
-      font-family: inherit;
-      transition: opacity 0.15s ease;
-    }
-    .v36-leg-chip.off { opacity: 0.38; text-decoration: line-through; }
-    .v36-tip {
-      position: fixed;
-      z-index: 250;
-      background: #0f172a;
-      color: #fff;
-      padding: 8px 11px;
-      border-radius: 10px;
-      font-size: 11.5px;
-      line-height: 1.4;
-      pointer-events: none;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
-      opacity: 0;
-      transform: translateY(4px);
-      transition: opacity 0.12s ease, transform 0.12s ease;
-      max-width: 220px;
-    }
-    body.dark-mode .v36-tip { background: #f8fafc; color: #0f172a; }
-    .v36-tip.show { opacity: 1; transform: translateY(0); }
-
-    /* === v36: Theme 3 — Center-FAB Fintech Bottom Dock === */
-    .nav-tabs { display: none !important; }
-    .mobile-fab { display: none !important; }
-    body { padding-bottom: 106px !important; }
-
-    .fintech-dock-wrap {
-      position: fixed;
-      left: 0; right: 0;
-      bottom: max(12px, env(safe-area-inset-bottom));
-      display: flex;
-      justify-content: center;
-      padding: 0 12px;
-      z-index: 92;
-      pointer-events: none;
-    }
-    .fintech-dock {
-      pointer-events: auto;
-      width: 100%;
-      max-width: 460px;
-      background: rgba(255, 255, 255, 0.90);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(203, 213, 225, 0.85);
-      border-radius: 26px;
-      padding: 7px 10px 8px;
-      display: grid;
-      grid-template-columns: 1fr 1fr 68px 1fr 1fr;
-      align-items: center;
-      gap: 2px;
-      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
-      position: relative;
-    }
-    body.dark-mode .fintech-dock {
-      background: rgba(19, 28, 49, 0.90);
-      border-color: rgba(71, 85, 105, 0.55);
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.50);
-    }
-    .fd-item {
-      border: none; background: transparent; color: var(--text-muted);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 3px; padding: 7px 4px; font-size: 11px; font-weight: 600;
-      border-radius: 14px; cursor: pointer; transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
-      position: relative; font-family: inherit;
-    }
-    .fd-item svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-    .fd-item.is-active { color: var(--primary); background: var(--primary-soft); font-weight: 700; }
-    body.dark-mode .fd-item.is-active { color: #60a5fa; background: rgba(37, 99, 235, 0.24); }
-    .fd-item.is-active::after {
-      content: ''; position: absolute; bottom: 2px; width: 14px; height: 3px;
-      border-radius: 99px; background: currentColor; opacity: 0.9;
-    }
-    .fd-center { display: flex; justify-content: center; align-items: center; position: relative; }
-    .fd-fab {
-      width: 56px; height: 56px; border-radius: 50%;
-      border: 4px solid var(--bg);
-      background: linear-gradient(135deg, #2563eb 0%, #0d9488 100%);
-      color: #fff; display: flex; align-items: center; justify-content: center;
-      cursor: pointer; margin-top: -30px;
-      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.42), 0 4px 10px rgba(13, 148, 136, 0.25);
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .fd-fab:hover { transform: translateY(-2px) scale(1.05); }
-    .fd-fab.is-open { transform: rotate(45deg) scale(1.02); }
-    .fd-fab svg { width: 24px; height: 24px; stroke: #fff; fill: none; stroke-width: 2.6; stroke-linecap: round; }
-
-    .fd-sheet-backdrop {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.38);
-      backdrop-filter: blur(2px); z-index: 90; opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
-    }
-    .fd-sheet-backdrop.show { opacity: 1; pointer-events: auto; }
-    .fd-sheet {
-      position: fixed; left: 50%;
-      bottom: calc(max(12px, env(safe-area-inset-bottom)) + 78px);
-      transform: translateX(-50%) translateY(16px) scale(0.96);
-      width: calc(100% - 28px); max-width: 420px;
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 22px; padding: 12px;
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
-      z-index: 95; opacity: 0; pointer-events: none;
-      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .fd-sheet.show { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0) scale(1); }
-    .fd-sheet-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); padding: 2px 8px 8px; }
-    .fd-sheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .fd-sheet-list { display: flex; flex-direction: column; gap: 7px; }
-    .fd-sheet-btn {
-      display: flex; align-items: center; gap: 10px; padding: 11px 12px;
-      border-radius: 14px; border: 1px solid var(--border); background: var(--surface-alt);
-      color: var(--text); font-size: 12.5px; font-weight: 600; text-align: left;
-      cursor: pointer; font-family: inherit;
-    }
-    .fd-sheet-btn.is-active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
-    .fd-sheet-ico { width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: var(--surface); flex-shrink: 0; font-size: 16px; }
-    .fd-sheet-sub { display: block; font-size: 10.5px; font-weight: 500; color: var(--text-muted); margin-top: 1px; }
-    @media print {
-      .fintech-dock-wrap, .fd-sheet, .fd-sheet-backdrop, .v36-tip { display: none !important; }
-      body { padding-bottom: 0 !important; }
-    }
-</style>
+    </style>
 </head>
 <body>
   <div class="toolbar">
@@ -6567,22 +6574,6 @@
           }
         }
         
-        const navBadge = document.getElementById('wealthNavDateBadge');
-        if (navBadge) {
-          const withDate = (state.investments || []).filter(iv => iv.navDate && String(iv.navDate).trim());
-          if (withDate.length === 0) {
-            navBadge.style.display = 'none';
-          } else {
-            const uniqDates = [...new Set(withDate.map(iv => String(iv.navDate).trim()))];
-            navBadge.style.display = 'inline-flex';
-            if (uniqDates.length === 1) {
-              navBadge.textContent = `NAV Updated: ${uniqDates[0]}`;
-            } else {
-              navBadge.textContent = 'NAV: ' + withDate.map(iv => `${(iv.name || 'MF').split(' ')[0]} (${iv.navDate})`).join(' • ');
-            }
-          }
-        }
-
         const donutBox = document.getElementById('expenseDonutBox');
         if (!donutBox) return;
         const ms = getMonthStats(selectedMonth);
@@ -6637,10 +6628,13 @@
       window.__renderV36Trend = function () {
         const box = document.getElementById('trend6mChart');
         if (!box) return;
-        const cfg = window.__v36TrendCfg ? window.__v36TrendCfg() : { mode: 'area', on: { inc: true, out: true, prof: true } };
+        const cfg = window.__v36TrendCfg ? window.__v36TrendCfg() : { mode: 'area', range: 6, on: { inc: true, out: true, prof: true } };
+        const rangeN = [1, 3, 6, 12].includes(Number(cfg.range)) ? Number(cfg.range) : 6;
+        const titleEl = document.getElementById('trendChartTitle');
+        if (titleEl) titleEl.textContent = `📈 ${rangeN}-Month Trend (Income vs Expenses vs Consultancy Profit)`;
         const [sy, sm] = selectedMonth.split('-').map(Number);
         const months = [];
-        for (let i = 5; i >= 0; i--) {
+        for (let i = rangeN - 1; i >= 0; i--) {
           const d = new Date(sy, (sm - 1) - i, 1);
           const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
           const st = getMonthStats(ym);
@@ -6699,7 +6693,7 @@
           });
         }
         months.forEach((m, i) => {
-          body += `<text x="${padL + step * i + step / 2}" y="${H - 8}" text-anchor="middle" font-size="11" font-weight="600" fill="${txtC}">${m.lbl}</text>`;
+          const fSz = rangeN >= 12 ? 9.5 : 11; body += `<text x="${padL + step * i + step / 2}" y="${H - 8}" text-anchor="middle" font-size="${fSz}" font-weight="600" fill="${txtC}">${m.lbl}</text>`;
         });
         box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${defs}${grid}${body}</svg>`;
         if (window.__bindV36Tips) window.__bindV36Tips(box);
@@ -6912,9 +6906,17 @@
 
       // Upgraded 6-Month Trend toggle & legend chips
       let v36TrendMode = 'area';
+      let v36TrendRange = 6;
       const v36SeriesOn = { inc: true, out: true, prof: true };
-      const origTrendFn = window.__v36OrigTrend;
 
+      document.querySelectorAll('#trendRangeSeg [data-trange]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#trendRangeSeg [data-trange]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          v36TrendRange = Number(btn.dataset.trange || 6);
+          if (window.__renderV36Trend) window.__renderV36Trend();
+        });
+      });
       document.querySelectorAll('#trendModeSeg [data-tmode]').forEach(btn => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('#trendModeSeg [data-tmode]').forEach(b => b.classList.remove('active'));
@@ -6932,7 +6934,7 @@
           if (window.__renderV36Trend) window.__renderV36Trend();
         });
       });
-      window.__v36TrendCfg = () => ({ mode: v36TrendMode, on: v36SeriesOn });
+      window.__v36TrendCfg = () => ({ mode: v36TrendMode, range: v36TrendRange, on: v36SeriesOn });
     })();
   </script>
 </body>
