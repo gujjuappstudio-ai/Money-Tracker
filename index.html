@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v42 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v43 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -834,6 +834,92 @@
       .card { padding: 13px !important; }
       .app-shell { padding-left: 10px !important; padding-right: 10px !important; }
     }
+
+    /* === v43: Dynamic Traffic-Light Hero & KPI Cards === */
+    .hero-card { transition: background 0.35s ease !important; }
+    .hero-card.tl-red {
+      background: linear-gradient(135deg, #991b1b 0%, #dc2626 56%, #e11d48 100%) !important;
+      color: #fff !important;
+    }
+    .hero-card.tl-amber {
+      background: linear-gradient(135deg, #92400e 0%, #d97706 56%, #ea580c 100%) !important;
+      color: #fff !important;
+    }
+    .hero-card.tl-green {
+      background: linear-gradient(135deg, #065f46 0%, #059669 56%, #0d9488 100%) !important;
+      color: #fff !important;
+    }
+    .v43-hero-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: rgba(255, 255, 255, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.36);
+      color: #fff; font-size: 10.5px; font-weight: 800;
+      padding: 3px 10px; border-radius: 99px;
+      letter-spacing: 0.4px; margin-bottom: 6px;
+    }
+
+    #monthlyKpis .kpi-card { border-left: 4px solid var(--border); transition: border-color 0.25s ease; }
+    #monthlyKpis .kpi-card.tl-red { border-left-color: #dc2626 !important; }
+    #monthlyKpis .kpi-card.tl-amber { border-left-color: #d97706 !important; }
+    #monthlyKpis .kpi-card.tl-green { border-left-color: #059669 !important; }
+    #monthlyKpis .kpi-card.tl-red .progress-fill { background: #dc2626 !important; }
+    #monthlyKpis .kpi-card.tl-amber .progress-fill { background: #d97706 !important; }
+    #monthlyKpis .kpi-card.tl-green .progress-fill { background: #059669 !important; }
+    #monthlyKpis .kpi-card.tl-red .kpi-badge { background: rgba(220, 38, 38, 0.12) !important; color: #dc2626 !important; }
+    #monthlyKpis .kpi-card.tl-amber .kpi-badge { background: rgba(217, 119, 6, 0.14) !important; color: #d97706 !important; }
+    #monthlyKpis .kpi-card.tl-green .kpi-badge { background: rgba(5, 150, 105, 0.14) !important; color: #059669 !important; }
+
+    /* === v43: Tap-to-Zoom Fullscreen Chart Modal === */
+    .v43-zoomable { cursor: zoom-in !important; position: relative; }
+    .v43-zoom-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 260;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .v43-zoom-backdrop.show { display: flex; }
+    .v43-zoom-card {
+      width: 100%; max-width: 960px; max-height: 90vh;
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 16px 18px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+      display: flex; flex-direction: column; gap: 12px;
+      overflow: auto;
+    }
+    .v43-zoom-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .v43-zoom-title { font-size: 15px; font-weight: 800; }
+    .v43-zoom-body {
+      width: 100%; min-height: 240px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .v43-zoom-body svg {
+      width: 100% !important; height: auto !important;
+      max-height: 70vh !important; max-width: 100% !important;
+    }
+    .v43-zoom-body .v43-donut-clone {
+      width: min(320px, 78vw) !important; height: min(320px, 78vw) !important;
+    }
+    .v43-zoom-hint {
+      font-size: 10.5px; color: var(--text-muted);
+      font-weight: 600; text-align: right; margin-top: 2px;
+    }
+    .v43-liquid-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 99px;
+      background: rgba(5, 150, 105, 0.12); color: #059669;
+      font-size: 11.5px; font-weight: 800; white-space: nowrap;
+    }
+    body.dark-mode .v43-liquid-pill { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+    @media print { .v43-zoom-backdrop, .v43-zoom-hint { display: none !important; } }
 </style>
 </head>
 <body>
@@ -856,7 +942,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v42</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v43</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -6738,7 +6824,124 @@
         _v36OrigRenderAll();
         renderV36DonutAndScope();
         window.__renderV36Trend();
+        if (window.__applyV43TrafficLight) window.__applyV43TrafficLight();
       };
+
+      // === v43: Traffic-Light Hero & KPI Cards + Liquid Cash Pill + Tap-to-Zoom ===
+      window.__applyV43TrafficLight = function () {
+        const ms = getMonthStats(selectedMonth);
+        const mt = getTargetsForMonth(selectedMonth);
+        const totalIncTgt = Number(mt.salaryTarget || 0) + Number(mt.otherTarget || 0);
+        const incPct = totalIncTgt > 0 ? (ms.totalIncome / totalIncTgt) * 100 : 0;
+        const heroSt = incPct >= 100 ? 'green' : (incPct >= 50 ? 'amber' : 'red');
+
+        const hero = document.getElementById('monthlyHero');
+        if (hero) {
+          hero.classList.remove('tl-red', 'tl-amber', 'tl-green');
+          hero.classList.add('tl-' + heroSt);
+          const oldPill = hero.querySelector('.v43-hero-pill');
+          if (oldPill) oldPill.remove();
+          const pillTxt = heroSt === 'green'
+            ? 'TARGET ACHIEVED ✓'
+            : (heroSt === 'amber' ? 'ALMOST THERE' : 'TARGET PENDING');
+          const pill = document.createElement('div');
+          pill.className = 'v43-hero-pill';
+          pill.textContent = pillTxt;
+          const heroLeft = hero.querySelector('.hero-left') || hero.firstElementChild;
+          if (heroLeft) heroLeft.insertBefore(pill, heroLeft.firstChild);
+        }
+
+        // 4 KPI Cards: [0]=Salary, [1]=Other Income, [2]=Loan EMI, [3]=Daily+Monthly Exp
+        const cards = document.querySelectorAll('#monthlyKpis .kpi-card');
+        if (cards.length >= 4) {
+          const salP = Number(mt.salaryTarget || 0) > 0 ? (ms.salary / Number(mt.salaryTarget)) * 100 : 0;
+          const othP = Number(mt.otherTarget || 0) > 0 ? (ms.other / Number(mt.otherTarget)) * 100 : 0;
+          const emiT = Number(mt._mode === 'auto' ? mt.emiBudget : ms.totalCurrentEmi || 0);
+          const expT = Number(mt.expenseBudget || 0) + Number(mt.monthlyExpenseBudget || 0);
+          const expP = expT > 0 ? (ms.totalExpenses / expT) * 100 : 0;
+
+          const states = [
+            salP >= 100 ? 'green' : (salP >= 50 ? 'amber' : 'red'),
+            othP >= 100 ? 'green' : (othP >= 50 ? 'amber' : 'red'),
+            (emiT > 0 && ms.emiPaid >= emiT) ? 'green' : (ms.emiPaid > 0 ? 'amber' : 'red'),
+            expP > 100 ? 'red' : (expP >= 75 ? 'amber' : 'green')
+          ];
+          states.forEach((st, idx) => {
+            cards[idx].classList.remove('tl-red', 'tl-amber', 'tl-green');
+            cards[idx].classList.add('tl-' + st);
+          });
+        }
+
+        // Add Total Liquid pill inside top quickBalanceStrip (once)
+        const strip = document.getElementById('quickBalanceStrip');
+        if (strip) {
+          const prevP = strip.querySelector('.v43-liquid-pill');
+          if (prevP) prevP.remove();
+          const w = getWealthTotals();
+          const liquidTotal = Math.round(Number(w.bankTotal || 0) + Number(state.drawerCash || 0) + Number(state.pocketCash || 0));
+          const lp = document.createElement('span');
+          lp.className = 'v43-liquid-pill';
+          lp.textContent = `Total Liquid: ${fmtINR(liquidTotal)}`;
+          strip.appendChild(lp);
+        }
+
+        // Ensure chart containers are marked zoomable
+        ['monthlyBarChart', 'expenseDonutBox', 'trend6mChart', 'dailyTrendChart'].forEach(cid => {
+          const el = document.getElementById(cid);
+          if (el) {
+            el.classList.add('v43-zoomable');
+            if (!el.title) el.title = 'Tap chart to zoom';
+          }
+        });
+      };
+
+      // Tap-to-Zoom fullscreen modal handler
+      (function initV43ChartZoom() {
+        const modal = document.getElementById('v43ChartZoomModal');
+        const body = document.getElementById('v43ZoomBody');
+        const titleEl = document.getElementById('v43ZoomTitle');
+        const closeBtn = document.getElementById('v43ZoomCloseBtn');
+        if (!modal || !body) return;
+
+        function closeZoom() { modal.classList.remove('show'); body.innerHTML = ''; }
+        closeBtn.addEventListener('click', closeZoom);
+        modal.addEventListener('click', (e) => { if (e.target === modal) closeZoom(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeZoom(); });
+
+        const meta = {
+          monthlyBarChart: 'Target vs Actual (INR)',
+          expenseDonutBox: 'Expenses Breakdown Donut',
+          trend6mChart: 'Income vs Expenses vs Profit Trend',
+          dailyTrendChart: 'Daily Income vs Expenses Trend'
+        };
+        Object.keys(meta).forEach(cid => {
+          const el = document.getElementById(cid);
+          if (!el) return;
+          el.addEventListener('click', () => {
+            const svg = el.querySelector('svg');
+            if (!svg) return;
+            titleEl.textContent = cid === 'trend6mChart'
+              ? ((document.getElementById('trendChartTitle') && document.getElementById('trendChartTitle').textContent) || meta[cid])
+              : meta[cid];
+            body.innerHTML = '';
+            if (cid === 'expenseDonutBox') {
+              const wrap = el.firstElementChild ? el.firstElementChild.cloneNode(true) : svg.cloneNode(true);
+              if (wrap.classList) wrap.classList.add('v43-donut-clone');
+              const clonedSvg = wrap.tagName === 'svg' ? wrap : wrap.querySelector('svg');
+              if (clonedSvg) { clonedSvg.style.width = '100%'; clonedSvg.style.height = '100%'; }
+              body.appendChild(wrap);
+            } else {
+              const clone = svg.cloneNode(true);
+              clone.removeAttribute('style');
+              clone.style.width = '100%';
+              clone.style.height = 'auto';
+              body.appendChild(clone);
+              if (window.__bindV36Tips) window.__bindV36Tips(clone);
+            }
+            modal.classList.add('show');
+          });
+        });
+      })();
 
       applyAutoLoanEmis();
       applyMonthlyLoanInterest();
@@ -6971,5 +7174,16 @@
       window.__v36TrendCfg = () => ({ mode: v36TrendMode, range: v36TrendRange, on: v36SeriesOn });
     })();
   </script>
+
+  <!-- v43: Fullscreen Chart Zoom Modal -->
+  <div class="v43-zoom-backdrop" id="v43ChartZoomModal" role="dialog" aria-label="Expanded Chart View">
+    <div class="v43-zoom-card">
+      <div class="v43-zoom-head">
+        <div class="v43-zoom-title" id="v43ZoomTitle">Chart Preview</div>
+        <button type="button" class="btn btn-secondary btn-sm" id="v43ZoomCloseBtn">✕ Close</button>
+      </div>
+      <div class="v43-zoom-body" id="v43ZoomBody"></div>
+    </div>
+  </div>
 </body>
 </html>
