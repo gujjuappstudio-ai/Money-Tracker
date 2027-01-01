@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>Mera Finance &amp; Consultancy Tracker v39 — Local Offline App</title>
+  <title>Mera Finance &amp; Consultancy Tracker v40 — Local Offline App</title>
   <style>
     :root {
       --bg: #f4f6fb;
@@ -820,7 +820,13 @@
       body { padding-bottom: 0 !important; }
     }
 
-  </style>
+  
+    /* === v40: Keep toast above Theme 3 bottom dock === */
+    .toast-container {
+      bottom: calc(max(12px, env(safe-area-inset-bottom)) + 86px) !important;
+      z-index: 220 !important;
+    }
+</style>
 </head>
 <body>
   <div class="pin-overlay" id="pinOverlay">
@@ -842,7 +848,7 @@
           <div class="brand-title">Mera Finance &amp; Consultancy Tracker</div>
           <div class="brand-sub">
             <span class="local-pill">● 100% Local Data</span>
-            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v39</span>
+            <span class="kpi-badge badge-primary" style="font-size:10.5px;padding:2px 7px">v40</span>
             <span>Offline • Koi cloud nahi</span>
           </div>
         </div>
@@ -2485,7 +2491,7 @@
         const totalExpenseBudget = Number(mTgt.expenseBudget || 0) + Number(mTgt.monthlyExpenseBudget || 0);
         const incomeGap = Math.max(0, totalIncomeTarget - totalIncome);
         const incomePct = totalIncomeTarget > 0 ? Math.min(999, (totalIncome / totalIncomeTarget) * 100) : 0;
-        const savingsGap = Math.max(0, Number(state.targets.savingsTarget || 0) - netSavings);
+        const savingsGap = Math.max(0, Number(mTgt.savingsTarget || 0) - netSavings);
         const totalDays = daysInMonth(ym);
         const dailyIncomeTarget = totalDays > 0 ? totalIncomeTarget / totalDays : 0;
 
@@ -2528,6 +2534,7 @@
       }
 
       function renderMonthly() {
+        const curTgt = getTargetsForMonth(selectedMonth);
         const s = getMonthStats(selectedMonth);
         const w = getWealthTotals();
         document.getElementById('quickBalanceStrip').innerHTML = `
@@ -2593,9 +2600,9 @@
           </div>
         `;
 
-        const salPct = state.targets.salaryTarget > 0 ? Math.min(100, (s.salary / state.targets.salaryTarget) * 100) : 0;
+        const salPct = curTgt.salaryTarget > 0 ? Math.min(100, (s.salary / curTgt.salaryTarget) * 100) : 0;
         const otherCombined = s.other;
-        const othPct = state.targets.otherTarget > 0 ? Math.min(100, Math.max(0, (otherCombined / state.targets.otherTarget) * 100)) : 0;
+        const othPct = curTgt.otherTarget > 0 ? Math.min(100, Math.max(0, (otherCombined / curTgt.otherTarget) * 100)) : 0;
         const emiPct = s.totalCurrentEmi > 0 ? Math.min(100, (s.emiPaid / s.totalCurrentEmi) * 100) : 0;
         const expPct = s.totalExpenseBudget > 0 ? Math.min(100, (s.totalExpenses / s.totalExpenseBudget) * 100) : 0;
 
@@ -2603,19 +2610,19 @@
           <div class="kpi-card">
             <div class="kpi-top">
               <span class="kpi-label">Salary Income</span>
-              <span class="kpi-badge ${s.salary >= state.targets.salaryTarget ? 'badge-emerald' : 'badge-amber'}">${salPct.toFixed(0)}%</span>
+              <span class="kpi-badge ${s.salary >= curTgt.salaryTarget ? 'badge-emerald' : 'badge-amber'}">${salPct.toFixed(0)}%</span>
             </div>
             <div class="kpi-value amt-in">${fmtINR(s.salary)}</div>
-            <div class="kpi-foot">Target: ${fmtINR(state.targets.salaryTarget)}</div>
+            <div class="kpi-foot">Target: ${fmtINR(curTgt.salaryTarget)}</div>
             <div class="progress-track-light"><div class="progress-fill-light" style="width:${salPct}%;background:#059669"></div></div>
           </div>
           <div class="kpi-card">
             <div class="kpi-top">
               <span class="kpi-label">Other Income</span>
-              <span class="kpi-badge ${otherCombined >= state.targets.otherTarget ? 'badge-emerald' : 'badge-primary'}">${othPct.toFixed(0)}%</span>
+              <span class="kpi-badge ${otherCombined >= curTgt.otherTarget ? 'badge-emerald' : 'badge-primary'}">${othPct.toFixed(0)}%</span>
             </div>
             <div class="kpi-value amt-in">${fmtINR(otherCombined)}</div>
-            <div class="kpi-foot">Need: ${fmtINR(Math.max(0, state.targets.otherTarget - otherCombined))} more</div>
+            <div class="kpi-foot">Need: ${fmtINR(Math.max(0, curTgt.otherTarget - otherCombined))} more</div>
             <div class="progress-track-light"><div class="progress-fill-light" style="width:${othPct}%;background:#0891b2"></div></div>
           </div>
           <div class="kpi-card">
@@ -2644,7 +2651,7 @@
           { label: 'Other Inc', target: getTargetsForMonth(selectedMonth).otherTarget, actual: Math.max(0, otherCombined), color: '#2563eb', isExp: false },
           { label: 'Loan EMI', target: (getTargetsForMonth(selectedMonth)._mode === 'auto' ? getTargetsForMonth(selectedMonth).emiBudget : s.totalCurrentEmi), actual: s.emiPaid, color: '#7c3aed', isExp: true },
           { label: 'Expenses', target: s.totalExpenseBudget, actual: s.totalExpenses, color: '#e11d48', isExp: true },
-          { label: 'Savings', target: state.targets.savingsTarget, actual: Math.max(0, s.netSavings), color: '#2563eb' }
+          { label: 'Savings', target: curTgt.savingsTarget, actual: Math.max(0, s.netSavings), color: '#2563eb' }
         ];
         const maxVal = Math.max(1000, ...bars.flatMap(b => [b.target, b.actual]));
         const svgW = 460, svgH = 220, padL = 48, padB = 34, padT = 16, padR = 12;
@@ -2700,13 +2707,13 @@
           }).join('');
 
         const rows = [
-          ['Salary Income', state.targets.salaryTarget, s.salary, s.salary - state.targets.salaryTarget, s.salary >= state.targets.salaryTarget ? 'On Target' : `Gap: ${fmtINR(state.targets.salaryTarget - s.salary)}`],
-          ['Other Income', state.targets.otherTarget, s.other, s.other - state.targets.otherTarget, s.other >= state.targets.otherTarget ? 'On Target' : `Gap: ${fmtINR(state.targets.otherTarget - s.other)}`],
+          ['Salary Income', curTgt.salaryTarget, s.salary, s.salary - curTgt.salaryTarget, s.salary >= curTgt.salaryTarget ? 'On Target' : `Gap: ${fmtINR(curTgt.salaryTarget - s.salary)}`],
+          ['Other Income', curTgt.otherTarget, s.other, s.other - curTgt.otherTarget, s.other >= curTgt.otherTarget ? 'On Target' : `Gap: ${fmtINR(curTgt.otherTarget - s.other)}`],
           ['Total Net Income', s.totalIncomeTarget, s.totalIncome, s.totalIncome - s.totalIncomeTarget, s.incomeGap === 0 ? 'Achieved' : `Need: ${fmtINR(s.incomeGap)}`],
           ['Loan EMIs (Current EMI)', s.totalCurrentEmi, s.emiPaid, s.totalCurrentEmi - s.emiPaid, s.emiPaid >= s.totalCurrentEmi && s.totalCurrentEmi > 0 ? 'All Paid' : `Pending: ${fmtINR(Math.max(0, s.totalCurrentEmi - s.emiPaid))}`],
-          ['Daily Expenses', state.targets.expenseBudget, s.dailyExpenses, state.targets.expenseBudget - s.dailyExpenses, s.dailyExpenses <= state.targets.expenseBudget ? 'Within Budget' : 'Over Budget'],
-          ['Monthly Fixed Expenses', state.targets.monthlyExpenseBudget, s.monthlyExpenses, state.targets.monthlyExpenseBudget - s.monthlyExpenses, s.monthlyExpenses <= state.targets.monthlyExpenseBudget ? 'Within Budget' : 'Over Budget'],
-          ['Net Cashflow / Savings', state.targets.savingsTarget, s.netSavings, s.netSavings - state.targets.savingsTarget, s.savingsGap === 0 ? 'Target Met' : `Need: ${fmtINR(s.savingsGap)}`]
+          ['Daily Expenses', curTgt.expenseBudget, s.dailyExpenses, curTgt.expenseBudget - s.dailyExpenses, s.dailyExpenses <= curTgt.expenseBudget ? 'Within Budget' : 'Over Budget'],
+          ['Monthly Fixed Expenses', curTgt.monthlyExpenseBudget, s.monthlyExpenses, curTgt.monthlyExpenseBudget - s.monthlyExpenses, s.monthlyExpenses <= curTgt.monthlyExpenseBudget ? 'Within Budget' : 'Over Budget'],
+          ['Net Cashflow / Savings', curTgt.savingsTarget, s.netSavings, s.netSavings - curTgt.savingsTarget, s.savingsGap === 0 ? 'Target Met' : `Need: ${fmtINR(s.savingsGap)}`]
         ];
         document.getElementById('monthlySummaryTable').innerHTML = `
           <table>
@@ -3619,11 +3626,12 @@
 
       // 6. Settings
       function renderSettings() {
-        document.getElementById('tSalary').value = state.targets.salaryTarget;
-        document.getElementById('tOther').value = state.targets.otherTarget;
-        document.getElementById('tExpense').value = state.targets.expenseBudget;
-        document.getElementById('tMonthlyExp').value = state.targets.monthlyExpenseBudget;
-        document.getElementById('tSavings').value = state.targets.savingsTarget;
+        const _activeTgt = getTargetsForMonth(selectedMonth);
+        document.getElementById('tSalary').value = _activeTgt.salaryTarget;
+        document.getElementById('tOther').value = _activeTgt.otherTarget;
+        document.getElementById('tExpense').value = _activeTgt.expenseBudget;
+        document.getElementById('tMonthlyExp').value = _activeTgt.monthlyExpenseBudget;
+        document.getElementById('tSavings').value = _activeTgt.savingsTarget;
         updateTargetPreview();
         document.getElementById('storageStats').textContent =
           `Local data: ${state.transactions.length} transactions, ${state.consultancyEntries.length} consultancy works, ${state.loans.length} loans, ${state.accounts.length} accounts, ${state.investments.length} investments.`;
@@ -6540,6 +6548,7 @@
           const _buf = Math.max(0, _rTot - _pb.totalWithEmi);
           document.getElementById('tExpense').value = Math.round((dailyOnly + _buf) || state.targets.expenseBudget || 0);
           document.getElementById('tMonthlyExp').value = Math.round(monthlyOnly || state.targets.monthlyExpenseBudget || 0);
+          if (typeof updateTargetPreview === 'function') updateTargetPreview();
           showToast(`Auto-filled from ${fmtMonthName(pYm)}: ${fmtINR(_pb.totalWithEmi)} → ${fmtINR(_rTot)} (+₹5k round)`, 'info');
         });
       }
